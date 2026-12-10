@@ -16,15 +16,15 @@ internal static class TestSvgs
     public static string Text(string fontFamily) =>
         $"""<svg xmlns="http://www.w3.org/2000/svg" width="200" height="60"><text x="10" y="45" font-family="{fontFamily}" font-size="40" fill="black">Hello</text></svg>""";
 
-    public static (byte B, byte G, byte R, byte A) PixelBgra(SvgBitmap bitmap, int x, int y)
+    public static (byte B, byte G, byte R, byte A) PixelBgra(ResvgBitmap bitmap, int x, int y)
     {
-        Assert.Equal(SvgPixelFormat.Bgra8888, bitmap.Format);
+        Assert.Equal(ResvgPixelFormat.Bgra8888, bitmap.Format);
         var i = (y * bitmap.Stride) + (x * 4);
         var p = bitmap.Pixels;
         return (p[i], p[i + 1], p[i + 2], p[i + 3]);
     }
 
-    public static bool HasVisiblePixels(SvgBitmap bitmap)
+    public static bool HasVisiblePixels(ResvgBitmap bitmap)
     {
         for (var i = 3; i < bitmap.Pixels.Length; i += 4)
         {

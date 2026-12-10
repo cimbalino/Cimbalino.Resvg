@@ -13,7 +13,7 @@ namespace Resvg;
 /// A document is immutable once loaded: it can be rendered any number of times, from any number
 /// of threads at once. Dispose it to release its native memory promptly.
 /// </remarks>
-public sealed class SvgDocument : IDisposable
+public sealed class ResvgDocument : IDisposable
 {
     /// <summary>The largest width or height that can be rendered.</summary>
     public const int MaxRenderDimension = 16_384;
@@ -23,7 +23,7 @@ public sealed class SvgDocument : IDisposable
 
     private readonly SvgDocumentHandle _handle;
 
-    private SvgDocument(SvgDocumentHandle handle)
+    private ResvgDocument(SvgDocumentHandle handle)
     {
         _handle = handle;
         Native.Check(NativeMethods.DocumentSize(handle, out var width, out var height));
@@ -39,13 +39,13 @@ public sealed class SvgDocument : IDisposable
 
     /// <summary>Loads a document from SVG or SVGZ (gzip-compressed SVG) data.</summary>
     /// <param name="data">The file contents.</param>
-    /// <param name="options">Loading options, or <see langword="null"/> for <see cref="SvgOptions.Default"/>.</param>
+    /// <param name="options">Loading options, or <see langword="null"/> for <see cref="ResvgOptions.Default"/>.</param>
     /// <returns>The loaded document.</returns>
     /// <exception cref="ResvgException">The data is not a valid SVG document.</exception>
-    public static unsafe SvgDocument Load(ReadOnlySpan<byte> data, SvgOptions? options = null)
+    public static unsafe ResvgDocument Load(ReadOnlySpan<byte> data, ResvgOptions? options = null)
     {
         Native.EnsureLoaded();
-        options ??= SvgOptions.Default;
+        options ??= ResvgOptions.Default;
 
         var native = new RvnOptions
         {
@@ -76,7 +76,7 @@ public sealed class SvgDocument : IDisposable
 
                 try
                 {
-                    return new SvgDocument(handle);
+                    return new ResvgDocument(handle);
                 }
                 catch
                 {
@@ -96,10 +96,10 @@ public sealed class SvgDocument : IDisposable
 
     /// <summary>Loads a document from a stream of SVG or SVGZ data. The stream is read to its end.</summary>
     /// <param name="stream">The stream to read.</param>
-    /// <param name="options">Loading options, or <see langword="null"/> for <see cref="SvgOptions.Default"/>.</param>
+    /// <param name="options">Loading options, or <see langword="null"/> for <see cref="ResvgOptions.Default"/>.</param>
     /// <returns>The loaded document.</returns>
     /// <exception cref="ResvgException">The data is not a valid SVG document.</exception>
-    public static SvgDocument Load(Stream stream, SvgOptions? options = null)
+    public static ResvgDocument Load(Stream stream, ResvgOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(stream);
 
@@ -118,16 +118,16 @@ public sealed class SvgDocument : IDisposable
     /// <summary>Loads a document from an SVG or SVGZ file.</summary>
     /// <param name="path">The file path.</param>
     /// <param name="options">
-    /// Loading options, or <see langword="null"/> for <see cref="SvgOptions.Default"/>. When
-    /// <see cref="SvgOptions.AllowExternalFiles"/> is enabled and no <see cref="SvgOptions.ResourcesDirectory"/>
+    /// Loading options, or <see langword="null"/> for <see cref="ResvgOptions.Default"/>. When
+    /// <see cref="ResvgOptions.AllowExternalFiles"/> is enabled and no <see cref="ResvgOptions.ResourcesDirectory"/>
     /// is set, relative image paths are resolved against the file's directory.
     /// </param>
     /// <returns>The loaded document.</returns>
     /// <exception cref="ResvgException">The file is not a valid SVG document.</exception>
-    public static SvgDocument LoadFile(string path, SvgOptions? options = null)
+    public static ResvgDocument LoadFile(string path, ResvgOptions? options = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
-        options ??= SvgOptions.Default;
+        options ??= ResvgOptions.Default;
         if (options.AllowExternalFiles && options.ResourcesDirectory is null)
         {
             options = options with { ResourcesDirectory = Path.GetDirectoryName(Path.GetFullPath(path)) };
@@ -138,10 +138,10 @@ public sealed class SvgDocument : IDisposable
 
     /// <summary>Loads a document from SVG markup.</summary>
     /// <param name="svg">The SVG markup.</param>
-    /// <param name="options">Loading options, or <see langword="null"/> for <see cref="SvgOptions.Default"/>.</param>
+    /// <param name="options">Loading options, or <see langword="null"/> for <see cref="ResvgOptions.Default"/>.</param>
     /// <returns>The loaded document.</returns>
     /// <exception cref="ResvgException">The markup is not a valid SVG document.</exception>
-    public static SvgDocument Parse(string svg, SvgOptions? options = null)
+    public static ResvgDocument Parse(string svg, ResvgOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(svg);
         var buffer = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetMaxByteCount(svg.Length));
@@ -200,8 +200,8 @@ public sealed class SvgDocument : IDisposable
         int width,
         int height,
         int stride,
-        SvgPixelFormat format = SvgPixelFormat.Bgra8888,
-        SvgAlphaMode alphaMode = SvgAlphaMode.Premultiplied,
+        ResvgPixelFormat format = ResvgPixelFormat.Bgra8888,
+        ResvgAlphaMode alphaMode = ResvgAlphaMode.Premultiplied,
         Matrix3x2? transform = null)
     {
         ObjectDisposedException.ThrowIf(_handle.IsClosed, this);
@@ -253,17 +253,17 @@ public sealed class SvgDocument : IDisposable
     /// size at the top-left corner. See <see cref="GetFitTransform"/>.
     /// </param>
     /// <returns>The rendered bitmap.</returns>
-    public SvgBitmap Render(
+    public ResvgBitmap Render(
         int width,
         int height,
-        SvgPixelFormat format = SvgPixelFormat.Bgra8888,
-        SvgAlphaMode alphaMode = SvgAlphaMode.Premultiplied,
+        ResvgPixelFormat format = ResvgPixelFormat.Bgra8888,
+        ResvgAlphaMode alphaMode = ResvgAlphaMode.Premultiplied,
         Matrix3x2? transform = null)
     {
         ValidateSize(width, height);
         var pixels = GC.AllocateUninitializedArray<byte>(width * height * 4);
         Render(pixels, width, height, width * 4, format, alphaMode, transform);
-        return new SvgBitmap(pixels, width, height, format, alphaMode);
+        return new ResvgBitmap(pixels, width, height, format, alphaMode);
     }
 
     /// <summary>
@@ -276,11 +276,11 @@ public sealed class SvgDocument : IDisposable
     /// <param name="format">The channel order.</param>
     /// <param name="alphaMode">Whether to produce premultiplied or straight alpha.</param>
     /// <returns>The rendered bitmap.</returns>
-    public SvgBitmap RenderToFit(
+    public ResvgBitmap RenderToFit(
         int maxWidth,
         int maxHeight,
-        SvgPixelFormat format = SvgPixelFormat.Bgra8888,
-        SvgAlphaMode alphaMode = SvgAlphaMode.Premultiplied)
+        ResvgPixelFormat format = ResvgPixelFormat.Bgra8888,
+        ResvgAlphaMode alphaMode = ResvgAlphaMode.Premultiplied)
     {
         ValidateSize(maxWidth, maxHeight);
         var scale = Math.Min(maxWidth / Width, maxHeight / Height);

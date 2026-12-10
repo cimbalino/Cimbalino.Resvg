@@ -1,7 +1,7 @@
 namespace Resvg;
 
 /// <summary>The channel order of rendered pixels.</summary>
-public enum SvgPixelFormat
+public enum ResvgPixelFormat
 {
     /// <summary>Bytes in memory are R, G, B, A.</summary>
     Rgba8888 = 0,
@@ -11,7 +11,7 @@ public enum SvgPixelFormat
 }
 
 /// <summary>How the alpha channel relates to the colour channels of rendered pixels.</summary>
-public enum SvgAlphaMode
+public enum ResvgAlphaMode
 {
     /// <summary>Colour channels are multiplied by alpha. This is what most graphics APIs expect, including Windows thumbnails.</summary>
     Premultiplied = 0,
@@ -21,9 +21,9 @@ public enum SvgAlphaMode
 }
 
 /// <summary>A rendered image: tightly packed rows of 32-bit pixels.</summary>
-public sealed class SvgBitmap
+public sealed class ResvgBitmap
 {
-    internal SvgBitmap(byte[] pixels, int width, int height, SvgPixelFormat format, SvgAlphaMode alphaMode)
+    internal ResvgBitmap(byte[] pixels, int width, int height, ResvgPixelFormat format, ResvgAlphaMode alphaMode)
     {
         Pixels = pixels;
         Width = width;
@@ -45,8 +45,8 @@ public sealed class SvgBitmap
     public int Stride => Width * 4;
 
     /// <summary>Gets the channel order.</summary>
-    public SvgPixelFormat Format { get; }
+    public ResvgPixelFormat Format { get; }
 
     /// <summary>Gets the alpha representation.</summary>
-    public SvgAlphaMode AlphaMode { get; }
+    public ResvgAlphaMode AlphaMode { get; }
 }

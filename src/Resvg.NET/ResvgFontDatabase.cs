@@ -15,20 +15,20 @@ namespace Resvg;
 /// contains text is loaded, so documents without text never pay for it.
 /// </para>
 /// </remarks>
-public sealed class FontDatabase : IDisposable
+public sealed class ResvgFontDatabase : IDisposable
 {
-    private static readonly Lazy<FontDatabase> SystemInstance = new(() => new FontDatabase(includeSystemFonts: true, isShared: true));
+    private static readonly Lazy<ResvgFontDatabase> SystemInstance = new(() => new ResvgFontDatabase(includeSystemFonts: true, isShared: true));
 
     private readonly bool _isShared;
 
-    /// <summary>Initializes a new instance of the <see cref="FontDatabase"/> class.</summary>
+    /// <summary>Initializes a new instance of the <see cref="ResvgFontDatabase"/> class.</summary>
     /// <param name="includeSystemFonts"><see langword="true"/> to make the fonts installed on the system available.</param>
-    public FontDatabase(bool includeSystemFonts = false)
+    public ResvgFontDatabase(bool includeSystemFonts = false)
         : this(includeSystemFonts, isShared: false)
     {
     }
 
-    private FontDatabase(bool includeSystemFonts, bool isShared)
+    private ResvgFontDatabase(bool includeSystemFonts, bool isShared)
     {
         Native.EnsureLoaded();
         Native.Check(NativeMethods.FontDbNew(includeSystemFonts ? 1u : 0u, out var handle));
@@ -37,10 +37,10 @@ public sealed class FontDatabase : IDisposable
     }
 
     /// <summary>
-    /// Gets a shared database containing the system fonts. This is the default for <see cref="SvgOptions.FontDatabase"/>.
+    /// Gets a shared database containing the system fonts. This is the default for <see cref="ResvgOptions.FontDatabase"/>.
     /// Disposing it has no effect.
     /// </summary>
-    public static FontDatabase System => SystemInstance.Value;
+    public static ResvgFontDatabase System => SystemInstance.Value;
 
     internal FontDatabaseHandle Handle { get; }
 
@@ -79,7 +79,7 @@ public sealed class FontDatabase : IDisposable
     {
         if (_isShared)
         {
-            throw new InvalidOperationException("Fonts cannot be added to the shared system font database. Create a new FontDatabase instead.");
+            throw new InvalidOperationException("Fonts cannot be added to the shared system font database. Create a new ResvgFontDatabase instead.");
         }
     }
 }

@@ -5,11 +5,11 @@ namespace Resvg.Tests;
 public class RenderTests
 {
     [Theory]
-    [InlineData(SvgPixelFormat.Bgra8888, new byte[] { 0, 0, 255, 255 })]
-    [InlineData(SvgPixelFormat.Rgba8888, new byte[] { 255, 0, 0, 255 })]
-    public void Render_writes_requested_channel_order(SvgPixelFormat format, byte[] expected)
+    [InlineData(ResvgPixelFormat.Bgra8888, new byte[] { 0, 0, 255, 255 })]
+    [InlineData(ResvgPixelFormat.Rgba8888, new byte[] { 255, 0, 0, 255 })]
+    public void Render_writes_requested_channel_order(ResvgPixelFormat format, byte[] expected)
     {
-        using var doc = SvgDocument.Parse(TestSvgs.RedSquare);
+        using var doc = ResvgDocument.Parse(TestSvgs.RedSquare);
         var bitmap = doc.Render(4, 2, format);
 
         Assert.Equal(format, bitmap.Format);
@@ -21,10 +21,10 @@ public class RenderTests
     [Fact]
     public void Render_writes_premultiplied_or_straight_alpha()
     {
-        using var doc = SvgDocument.Parse(TestSvgs.HalfTransparentOrange);
+        using var doc = ResvgDocument.Parse(TestSvgs.HalfTransparentOrange);
 
-        var premultiplied = TestSvgs.PixelBgra(doc.Render(2, 2, SvgPixelFormat.Bgra8888, SvgAlphaMode.Premultiplied), 0, 0);
-        var straight = TestSvgs.PixelBgra(doc.Render(2, 2, SvgPixelFormat.Bgra8888, SvgAlphaMode.Straight), 0, 0);
+        var premultiplied = TestSvgs.PixelBgra(doc.Render(2, 2, ResvgPixelFormat.Bgra8888, ResvgAlphaMode.Premultiplied), 0, 0);
+        var straight = TestSvgs.PixelBgra(doc.Render(2, 2, ResvgPixelFormat.Bgra8888, ResvgAlphaMode.Straight), 0, 0);
 
         // #ff8000 at alpha 128.
         Assert.InRange(premultiplied.A, 127, 128);
@@ -41,7 +41,7 @@ public class RenderTests
     [Fact]
     public void Render_into_span_respects_stride_and_keeps_padding()
     {
-        using var doc = SvgDocument.Parse(TestSvgs.RedSquare);
+        using var doc = ResvgDocument.Parse(TestSvgs.RedSquare);
         const int stride = 24;
         var buffer = Enumerable.Repeat((byte)0xAA, (stride * 1) + 16).ToArray();
 
@@ -55,7 +55,7 @@ public class RenderTests
     [Fact]
     public void Render_overwrites_previous_buffer_contents_with_transparency()
     {
-        using var doc = SvgDocument.Parse("""<svg xmlns="http://www.w3.org/2000/svg" width="2" height="1"/>""");
+        using var doc = ResvgDocument.Parse("""<svg xmlns="http://www.w3.org/2000/svg" width="2" height="1"/>""");
         var buffer = Enumerable.Repeat((byte)0x55, 8).ToArray();
 
         doc.Render(buffer, 2, 1, 8);
@@ -66,7 +66,7 @@ public class RenderTests
     [Fact]
     public void GetFitTransform_scales_uniformly_and_centers()
     {
-        using var doc = SvgDocument.Parse(TestSvgs.TallBlue);
+        using var doc = ResvgDocument.Parse(TestSvgs.TallBlue);
 
         var transform = doc.GetFitTransform(40, 40);
         var bitmap = doc.Render(40, 40, transform: transform);
@@ -80,7 +80,7 @@ public class RenderTests
     [Fact]
     public void GetFitTransform_can_stretch()
     {
-        using var doc = SvgDocument.Parse(TestSvgs.TallBlue);
+        using var doc = ResvgDocument.Parse(TestSvgs.TallBlue);
         var bitmap = doc.Render(40, 40, transform: doc.GetFitTransform(40, 40, preserveAspectRatio: false));
         Assert.Equal(255, TestSvgs.PixelBgra(bitmap, 1, 20).A);
         Assert.Equal(255, TestSvgs.PixelBgra(bitmap, 38, 20).A);
@@ -89,7 +89,7 @@ public class RenderTests
     [Fact]
     public void Render_applies_custom_transform()
     {
-        using var doc = SvgDocument.Parse(TestSvgs.RedSquare);
+        using var doc = ResvgDocument.Parse(TestSvgs.RedSquare);
         var bitmap = doc.Render(8, 4, transform: Matrix3x2.CreateTranslation(4, 2));
         Assert.Equal(0, TestSvgs.PixelBgra(bitmap, 0, 0).A);
         Assert.Equal(255, TestSvgs.PixelBgra(bitmap, 5, 3).A);
@@ -101,7 +101,7 @@ public class RenderTests
     [InlineData(1, 1, 1, 1)]
     public void RenderToFit_keeps_aspect_ratio(int maxWidth, int maxHeight, int expectedWidth, int expectedHeight)
     {
-        using var doc = SvgDocument.Parse(TestSvgs.TallBlue);
+        using var doc = ResvgDocument.Parse(TestSvgs.TallBlue);
         var bitmap = doc.RenderToFit(maxWidth, maxHeight);
 
         Assert.Equal(expectedWidth, bitmap.Width);
@@ -114,18 +114,18 @@ public class RenderTests
     [InlineData(0, 1)]
     [InlineData(1, 0)]
     [InlineData(-1, 1)]
-    [InlineData(SvgDocument.MaxRenderDimension + 1, 1)]
-    [InlineData(SvgDocument.MaxRenderDimension, SvgDocument.MaxRenderDimension)]
+    [InlineData(ResvgDocument.MaxRenderDimension + 1, 1)]
+    [InlineData(ResvgDocument.MaxRenderDimension, ResvgDocument.MaxRenderDimension)]
     public void Render_rejects_invalid_sizes(int width, int height)
     {
-        using var doc = SvgDocument.Parse(TestSvgs.RedSquare);
+        using var doc = ResvgDocument.Parse(TestSvgs.RedSquare);
         Assert.Throws<ArgumentOutOfRangeException>(() => doc.Render(width, height));
     }
 
     [Fact]
     public void Render_rejects_small_buffers_and_strides()
     {
-        using var doc = SvgDocument.Parse(TestSvgs.RedSquare);
+        using var doc = ResvgDocument.Parse(TestSvgs.RedSquare);
         Assert.Throws<ArgumentException>(() => doc.Render(new byte[31], 4, 2, 16));
         Assert.Throws<ArgumentOutOfRangeException>(() => doc.Render(new byte[64], 4, 2, 15));
     }
@@ -133,7 +133,7 @@ public class RenderTests
     [Fact]
     public void Render_after_dispose_throws()
     {
-        var doc = SvgDocument.Parse(TestSvgs.RedSquare);
+        var doc = ResvgDocument.Parse(TestSvgs.RedSquare);
         doc.Dispose();
         doc.Dispose();
         Assert.Throws<ObjectDisposedException>(() => doc.Render(4, 2));
@@ -142,7 +142,7 @@ public class RenderTests
     [Fact]
     public void Render_is_thread_safe()
     {
-        using var doc = SvgDocument.Parse(TestSvgs.TallBlue);
+        using var doc = ResvgDocument.Parse(TestSvgs.TallBlue);
         var expected = doc.RenderToFit(64, 64).Pixels;
 
         Parallel.For(0, 64, _ => Assert.Equal(expected, doc.RenderToFit(64, 64).Pixels));

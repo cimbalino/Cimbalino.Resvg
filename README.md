@@ -44,13 +44,13 @@ Apps built for a specific runtime identifier (`-r win-x64`, for example) only co
 ```csharp
 using Resvg;
 
-using var document = SvgDocument.LoadFile("image.svg");
+using var document = ResvgDocument.LoadFile("image.svg");
 
 // Render at the document's own size.
-SvgBitmap bitmap = document.Render((int)document.Width, (int)document.Height);
+ResvgBitmap bitmap = document.Render((int)document.Width, (int)document.Height);
 
 // Or scale to fit a 256x256 box, keeping the aspect ratio (handy for thumbnails).
-SvgBitmap thumbnail = document.RenderToFit(256, 256);
+ResvgBitmap thumbnail = document.RenderToFit(256, 256);
 
 // bitmap.Pixels holds Height rows of Stride bytes: premultiplied BGRA by default.
 ```
@@ -65,8 +65,8 @@ document.Render(
     width: 200,
     height: 100,
     stride: 200 * 4,
-    format: SvgPixelFormat.Rgba8888,
-    alphaMode: SvgAlphaMode.Straight,
+    format: ResvgPixelFormat.Rgba8888,
+    alphaMode: ResvgAlphaMode.Straight,
     transform: document.GetFitTransform(200, 100));
 ```
 
@@ -74,15 +74,15 @@ document.Render(
 
 ### Text and fonts
 
-Text is drawn with the system fonts by default (`FontDatabase.System`). They are scanned once per process, and only when a document with text is first loaded.
+Text is drawn with the system fonts by default (`ResvgFontDatabase.System`). They are scanned once per process, and only when a document with text is first loaded.
 
 Use your own fonts, for consistent output across machines:
 
 ```csharp
-using var fonts = new FontDatabase();
+using var fonts = new ResvgFontDatabase();
 fonts.AddFontFile("Inter.ttf");
 
-using var document = SvgDocument.LoadFile("image.svg", new SvgOptions { FontDatabase = fonts });
+using var document = ResvgDocument.LoadFile("image.svg", new ResvgOptions { FontDatabase = fonts });
 ```
 
 A font database can be shared by any number of documents. Fonts must be added before it is first used.
@@ -92,8 +92,8 @@ A font database can be shared by any number of documents. Fonts must be added be
 By default only images embedded as `data:` URLs are rendered. `<image>` elements that point to files are ignored, so a document cannot read arbitrary files. For trusted documents, opt in:
 
 ```csharp
-var options = new SvgOptions { AllowExternalFiles = true };
-using var document = SvgDocument.LoadFile("image.svg", options); // relative paths resolve against the file's folder
+var options = new ResvgOptions { AllowExternalFiles = true };
+using var document = ResvgDocument.LoadFile("image.svg", options); // relative paths resolve against the file's folder
 ```
 
 ## Supported SVG

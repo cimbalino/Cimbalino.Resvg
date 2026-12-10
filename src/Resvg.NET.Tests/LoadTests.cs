@@ -17,7 +17,7 @@ public class LoadTests
     [Fact]
     public void Parse_reads_size_from_width_and_height()
     {
-        using var doc = SvgDocument.Parse(TestSvgs.RedSquare);
+        using var doc = ResvgDocument.Parse(TestSvgs.RedSquare);
         Assert.Equal(4, doc.Width);
         Assert.Equal(2, doc.Height);
     }
@@ -25,7 +25,7 @@ public class LoadTests
     [Fact]
     public void Parse_reads_size_from_viewBox()
     {
-        using var doc = SvgDocument.Parse(TestSvgs.TallBlue);
+        using var doc = ResvgDocument.Parse(TestSvgs.TallBlue);
         Assert.Equal(10, doc.Width);
         Assert.Equal(20, doc.Height);
     }
@@ -37,7 +37,7 @@ public class LoadTests
     [InlineData("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"0\" height=\"0\"/>")]
     public void Parse_rejects_invalid_documents(string svg)
     {
-        var ex = Assert.Throws<ResvgException>(() => SvgDocument.Parse(svg));
+        var ex = Assert.Throws<ResvgException>(() => ResvgDocument.Parse(svg));
         Assert.Equal(ResvgStatus.ParseError, ex.Status);
         Assert.False(string.IsNullOrWhiteSpace(ex.Message));
     }
@@ -45,7 +45,7 @@ public class LoadTests
     [Fact]
     public void Load_rejects_non_utf8_data()
     {
-        var ex = Assert.Throws<ResvgException>(() => SvgDocument.Load(new byte[] { 0xFF, 0xFE, 0x3C, 0x00 }));
+        var ex = Assert.Throws<ResvgException>(() => ResvgDocument.Load(new byte[] { 0xFF, 0xFE, 0x3C, 0x00 }));
         Assert.Equal(ResvgStatus.ParseError, ex.Status);
     }
 
@@ -58,7 +58,7 @@ public class LoadTests
             gzip.Write(Encoding.UTF8.GetBytes(TestSvgs.RedSquare));
         }
 
-        using var doc = SvgDocument.Load(compressed.ToArray());
+        using var doc = ResvgDocument.Load(compressed.ToArray());
         Assert.Equal(4, doc.Width);
     }
 
@@ -66,7 +66,7 @@ public class LoadTests
     public void Load_accepts_utf8_byte_order_mark()
     {
         var data = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(TestSvgs.RedSquare)).ToArray();
-        using var doc = SvgDocument.Load(data);
+        using var doc = ResvgDocument.Load(data);
         Assert.Equal(4, doc.Width);
     }
 
@@ -78,7 +78,7 @@ public class LoadTests
         inner.Position = 4;
         using var stream = new NonSeekableStream(inner);
 
-        using var doc = SvgDocument.Load(stream);
+        using var doc = ResvgDocument.Load(stream);
         Assert.Equal(4, doc.Width);
     }
 
@@ -89,7 +89,7 @@ public class LoadTests
         stream.Write(Encoding.UTF8.GetBytes("JUNK" + TestSvgs.RedSquare));
         stream.Position = 4;
 
-        using var doc = SvgDocument.Load(stream);
+        using var doc = ResvgDocument.Load(stream);
         Assert.Equal(4, doc.Width);
         Assert.Equal(stream.Length, stream.Position);
     }
@@ -101,7 +101,7 @@ public class LoadTests
         File.WriteAllText(path, TestSvgs.RedSquare);
         try
         {
-            using var doc = SvgDocument.LoadFile(path);
+            using var doc = ResvgDocument.LoadFile(path);
             Assert.Equal(2, doc.Height);
         }
         finally
@@ -114,8 +114,8 @@ public class LoadTests
     public void Options_change_unit_conversion()
     {
         const string svg = """<svg xmlns="http://www.w3.org/2000/svg" width="1in" height="1in"/>""";
-        using var at96 = SvgDocument.Parse(svg);
-        using var at192 = SvgDocument.Parse(svg, new SvgOptions { Dpi = 192 });
+        using var at96 = ResvgDocument.Parse(svg);
+        using var at192 = ResvgDocument.Parse(svg, new ResvgOptions { Dpi = 192 });
         Assert.Equal(96, at96.Width);
         Assert.Equal(192, at192.Width);
     }

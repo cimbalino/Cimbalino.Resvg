@@ -1,7 +1,7 @@
 namespace Resvg;
 
 /// <summary>The default anti-aliasing of shapes, used when a shape's <c>shape-rendering</c> is <c>auto</c>.</summary>
-public enum ShapeRendering
+public enum ResvgShapeRendering
 {
     /// <summary>Favour speed: no anti-aliasing.</summary>
     OptimizeSpeed = 0,
@@ -14,7 +14,7 @@ public enum ShapeRendering
 }
 
 /// <summary>The default text quality, used when an element's <c>text-rendering</c> is <c>auto</c>.</summary>
-public enum TextRendering
+public enum ResvgTextRendering
 {
     /// <summary>Favour speed: no anti-aliasing.</summary>
     OptimizeSpeed = 0,
@@ -27,7 +27,7 @@ public enum TextRendering
 }
 
 /// <summary>The default scaling quality of raster images, used when an element's <c>image-rendering</c> is <c>auto</c>.</summary>
-public enum ImageRendering
+public enum ResvgImageRendering
 {
     /// <summary>Smooth, high-quality scaling (the default).</summary>
     OptimizeQuality = 0,
@@ -37,16 +37,16 @@ public enum ImageRendering
 }
 
 /// <summary>Options used when loading an SVG document.</summary>
-public sealed record SvgOptions
+public sealed record ResvgOptions
 {
     /// <summary>Gets the default options.</summary>
-    public static SvgOptions Default { get; } = new();
+    public static ResvgOptions Default { get; } = new();
 
     /// <summary>
-    /// Gets the fonts used for text. Defaults to <see cref="FontDatabase.System"/>;
+    /// Gets the fonts used for text. Defaults to <see cref="ResvgFontDatabase.System"/>;
     /// set to <see langword="null"/> to skip text entirely.
     /// </summary>
-    public FontDatabase? FontDatabase { get; init; } = FontDatabase.System;
+    public ResvgFontDatabase? FontDatabase { get; init; } = ResvgFontDatabase.System;
 
     /// <summary>Gets the DPI used to convert physical units (such as <c>mm</c> or <c>in</c>) into pixels. Defaults to 96.</summary>
     public float Dpi { get; init; } = 96;
@@ -61,13 +61,13 @@ public sealed record SvgOptions
     public IReadOnlyList<string>? Languages { get; init; }
 
     /// <summary>Gets the default shape anti-aliasing.</summary>
-    public ShapeRendering ShapeRendering { get; init; } = ShapeRendering.GeometricPrecision;
+    public ResvgShapeRendering ShapeRendering { get; init; } = ResvgShapeRendering.GeometricPrecision;
 
     /// <summary>Gets the default text quality.</summary>
-    public TextRendering TextRendering { get; init; } = TextRendering.OptimizeLegibility;
+    public ResvgTextRendering TextRendering { get; init; } = ResvgTextRendering.OptimizeLegibility;
 
     /// <summary>Gets the default raster image scaling quality.</summary>
-    public ImageRendering ImageRendering { get; init; } = ImageRendering.OptimizeQuality;
+    public ResvgImageRendering ImageRendering { get; init; } = ResvgImageRendering.OptimizeQuality;
 
     /// <summary>
     /// Gets the viewport size assumed when the document uses relative <c>width</c>/<c>height</c>
@@ -93,7 +93,7 @@ public sealed record SvgOptions
 
     /// <summary>
     /// Gets the directory that relative <c>&lt;image&gt;</c> paths are resolved against when
-    /// <see cref="AllowExternalFiles"/> is enabled. <see cref="SvgDocument.LoadFile"/> uses the
+    /// <see cref="AllowExternalFiles"/> is enabled. <see cref="ResvgDocument.LoadFile"/> uses the
     /// document's own directory when this is not set.
     /// </summary>
     public string? ResourcesDirectory { get; init; }
