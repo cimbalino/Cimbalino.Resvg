@@ -1,5 +1,6 @@
+using System.Buffers;
 using System.Numerics;
-using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
 using System.Text;
 using Resvg.Interop;
 
@@ -46,48 +47,30 @@ public sealed class SvgDocument : IDisposable
         Native.EnsureLoaded();
         options ??= SvgOptions.Default;
 
-        var strings = new List<nint>(5);
+        var native = new RvnOptions
+        {
+            Dpi = options.Dpi,
+            FontSize = options.DefaultFontSize,
+            FontFamily = (nint)Utf8StringMarshaller.ConvertToUnmanaged(options.DefaultFontFamily),
+            Languages = (nint)Utf8StringMarshaller.ConvertToUnmanaged(options.Languages is { Count: > 0 } languages ? string.Join(",", languages) : null),
+            ShapeRendering = (uint)options.ShapeRendering,
+            TextRendering = (uint)options.TextRendering,
+            ImageRendering = (uint)options.ImageRendering,
+            DefaultWidth = options.DefaultWidth,
+            DefaultHeight = options.DefaultHeight,
+            StyleSheet = (nint)Utf8StringMarshaller.ConvertToUnmanaged(options.StyleSheet),
+            ResourcesDir = (nint)Utf8StringMarshaller.ConvertToUnmanaged(options.ResourcesDirectory),
+            AllowExternalFiles = options.AllowExternalFiles ? 1u : 0u,
+        };
+
         try
         {
-            nint Utf8(string? value)
-            {
-                if (value is null)
-                {
-                    return 0;
-                }
-
-                var ptr = Marshal.StringToCoTaskMemUTF8(value);
-                strings.Add(ptr);
-                return ptr;
-            }
-
-            var native = new RvnOptions
-            {
-                Dpi = options.Dpi,
-                FontSize = options.DefaultFontSize,
-                FontFamily = Utf8(options.DefaultFontFamily),
-                Languages = Utf8(options.Languages is { Count: > 0 } languages ? string.Join(",", languages) : null),
-                ShapeRendering = (uint)options.ShapeRendering,
-                TextRendering = (uint)options.TextRendering,
-                ImageRendering = (uint)options.ImageRendering,
-                DefaultWidth = options.DefaultWidth,
-                DefaultHeight = options.DefaultHeight,
-                StyleSheet = Utf8(options.StyleSheet),
-                ResourcesDir = Utf8(options.ResourcesDirectory),
-                AllowExternalFiles = options.AllowExternalFiles ? 1u : 0u,
-            };
-
             fixed (byte* ptr = data)
             {
                 SvgDocumentHandle handle;
-                var status = options.FontDatabase is { } fonts
+                Native.Check(options.FontDatabase is { } fonts
                     ? NativeMethods.DocumentParse(ptr, (nuint)data.Length, &native, fonts.Handle, out handle)
-                    : NativeMethods.DocumentParse(ptr, (nuint)data.Length, &native, 0, out handle);
-                if (status != ResvgStatus.Ok)
-                {
-                    handle.Dispose();
-                    throw Native.CreateException(status);
-                }
+                    : NativeMethods.DocumentParse(ptr, (nuint)data.Length, &native, 0, out handle));
 
                 try
                 {
@@ -102,10 +85,10 @@ public sealed class SvgDocument : IDisposable
         }
         finally
         {
-            foreach (var ptr in strings)
-            {
-                Marshal.ZeroFreeCoTaskMemUTF8(ptr);
-            }
+            Utf8StringMarshaller.Free((byte*)native.FontFamily);
+            Utf8StringMarshaller.Free((byte*)native.Languages);
+            Utf8StringMarshaller.Free((byte*)native.StyleSheet);
+            Utf8StringMarshaller.Free((byte*)native.ResourcesDir);
         }
     }
 
@@ -159,7 +142,16 @@ public sealed class SvgDocument : IDisposable
     public static SvgDocument Parse(string svg, SvgOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(svg);
-        return Load(Encoding.UTF8.GetBytes(svg), options);
+        var buffer = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetMaxByteCount(svg.Length));
+        try
+        {
+            var length = Encoding.UTF8.GetBytes(svg, buffer);
+            return Load(buffer.AsSpan(0, length), options);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
 
     /// <summary>
@@ -223,14 +215,22 @@ public sealed class SvgDocument : IDisposable
             throw new ArgumentException($"The destination buffer holds {destination.Length} bytes, but {required} are required.", nameof(destination));
         }
 
-        var matrix = transform ?? Matrix3x2.Identity;
-        var values = stackalloc float[6] { matrix.M11, matrix.M12, matrix.M21, matrix.M22, matrix.M31, matrix.M32 };
+        var values = stackalloc float[6];
+        if (transform is { } m)
+        {
+            values[0] = m.M11;
+            values[1] = m.M12;
+            values[2] = m.M21;
+            values[3] = m.M22;
+            values[4] = m.M31;
+            values[5] = m.M32;
+        }
 
         fixed (byte* buffer = destination)
         {
             Native.Check(NativeMethods.Render(
                 _handle,
-                values,
+                transform is null ? null : values,
                 (uint)width,
                 (uint)height,
                 (uint)stride,

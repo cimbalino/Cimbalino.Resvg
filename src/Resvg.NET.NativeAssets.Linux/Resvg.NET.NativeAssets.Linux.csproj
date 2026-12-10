@@ -1,8 +1,6 @@
 <Project Sdk="Microsoft.Build.NoTargets">
 
   <PropertyGroup>
-    <TargetFramework>netstandard2.0</TargetFramework>
-    <PackageId>Resvg.NET.NativeAssets.Linux</PackageId>
     <Description>Native Linux (glibc 2.35+) libraries (x64 and ARM64) for Resvg.NET, built from resvg $(ResvgVersion). Referenced automatically by the Resvg.NET package; reference it directly with ExcludeAssets="all" to leave these binaries out.</Description>
     <NativeAssetsRuntimeIdentifiers>linux-x64;linux-arm64</NativeAssetsRuntimeIdentifiers>
   </PropertyGroup>

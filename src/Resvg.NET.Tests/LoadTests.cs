@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Reflection;
 using System.Text;
 
 namespace Resvg.Tests;
@@ -8,7 +9,8 @@ public class LoadTests
     [Fact]
     public void Library_reports_versions()
     {
-        Assert.Equal("0.51.0", ResvgLibrary.ResvgVersion);
+        var expected = typeof(LoadTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "ResvgVersion").Value;
+        Assert.Equal(expected, ResvgLibrary.ResvgVersion);
         Assert.False(string.IsNullOrWhiteSpace(ResvgLibrary.Version));
     }
 

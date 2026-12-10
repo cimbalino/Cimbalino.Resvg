@@ -36,17 +36,15 @@ impl TryFrom<u32> for AlphaMode {
     }
 }
 
-/// Converts one row of premultiplied RGBA (tiny-skia's layout) into `format`/`alpha`.
-/// `src` and `dst` must have the same length, a multiple of 4.
-pub fn convert_row(src: &[u8], dst: &mut [u8], format: PixelFormat, alpha: AlphaMode) {
-    debug_assert_eq!(src.len(), dst.len());
+/// Converts premultiplied RGBA pixels (tiny-skia's layout) to `format`/`alpha` in place.
+/// `pixels.len()` must be a multiple of 4.
+pub fn convert_in_place(pixels: &mut [u8], format: PixelFormat, alpha: AlphaMode) {
     if format == PixelFormat::Rgba8888 && alpha == AlphaMode::Premultiplied {
-        dst.copy_from_slice(src);
         return;
     }
-    let (src, _) = src.as_chunks::<4>();
-    let (dst, _) = dst.as_chunks_mut::<4>();
-    for (&[r, g, b, a], d) in src.iter().zip(dst) {
+    let (pixels, _) = pixels.as_chunks_mut::<4>();
+    for d in pixels {
+        let [r, g, b, a] = *d;
         let [mut r, g, mut b] = match alpha {
             AlphaMode::Premultiplied => [r, g, b],
             AlphaMode::Straight => [
@@ -79,8 +77,8 @@ mod tests {
     const PIXEL: [u8; 4] = [64, 32, 16, 128]; // premultiplied RGBA
 
     fn convert(format: PixelFormat, alpha: AlphaMode) -> [u8; 4] {
-        let mut out = [0; 4];
-        convert_row(&PIXEL, &mut out, format, alpha);
+        let mut out = PIXEL;
+        convert_in_place(&mut out, format, alpha);
         out
     }
 
@@ -114,13 +112,8 @@ mod tests {
 
     #[test]
     fn fully_transparent_stays_zero() {
-        let mut out = [9; 4];
-        convert_row(
-            &[0, 0, 0, 0],
-            &mut out,
-            PixelFormat::Bgra8888,
-            AlphaMode::Straight,
-        );
+        let mut out = [0; 4];
+        convert_in_place(&mut out, PixelFormat::Bgra8888, AlphaMode::Straight);
         assert_eq!(out, [0, 0, 0, 0]);
     }
 

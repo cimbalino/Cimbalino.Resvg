@@ -39,43 +39,41 @@ impl FontDatabase {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn with_builder(
+    /// Runs `load` on the database while it is still being built, failing with a message
+    /// naming `source` when no font was added.
+    fn add_fonts(
         &self,
-        f: impl FnOnce(&mut fontdb::Database) -> Result<(), Error>,
+        source: &str,
+        load: impl FnOnce(&mut fontdb::Database) -> Result<(), Error>,
     ) -> Result<(), Error> {
-        match &mut *self.lock() {
-            State::Building { db, .. } => f(db),
-            _ => Err(Error::InvalidState(
+        let mut state = self.lock();
+        let State::Building { db, .. } = &mut *state else {
+            return Err(Error::InvalidState(
                 "fonts cannot be added after the font database has been used to load a document"
                     .to_owned(),
-            )),
+            ));
+        };
+        let before = db.len();
+        load(db)?;
+        if db.len() == before {
+            return Err(Error::InvalidArgument(format!(
+                "{source} does not contain a supported font"
+            )));
         }
+        Ok(())
     }
 
     pub fn load_font_data(&self, data: Vec<u8>) -> Result<(), Error> {
-        self.with_builder(|db| {
-            let before = db.len();
+        self.add_fonts("the data", |db| {
             db.load_font_data(data);
-            if db.len() == before {
-                return Err(Error::InvalidArgument(
-                    "the data does not contain a supported font".to_owned(),
-                ));
-            }
             Ok(())
         })
     }
 
     pub fn load_font_file(&self, path: &str) -> Result<(), Error> {
-        self.with_builder(|db| {
-            let before = db.len();
+        self.add_fonts(&format!("'{path}'"), |db| {
             db.load_font_file(path)
-                .map_err(|e| Error::Io(format!("cannot read font file '{path}': {e}")))?;
-            if db.len() == before {
-                return Err(Error::InvalidArgument(format!(
-                    "'{path}' does not contain a supported font"
-                )));
-            }
-            Ok(())
+                .map_err(|e| Error::Io(format!("cannot read font file '{path}': {e}")))
         })
     }
 

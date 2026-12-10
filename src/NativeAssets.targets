@@ -12,6 +12,7 @@
   -->
 
   <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
     <!-- NU5128: the package has no lib/ folder, by design. -->

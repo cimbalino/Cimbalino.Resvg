@@ -51,7 +51,7 @@ internal static unsafe class Native
         }
     }
 
-    public static ResvgException CreateException(ResvgStatus status)
+    private static ResvgException CreateException(ResvgStatus status)
     {
         var message = Marshal.PtrToStringUTF8((nint)NativeMethods.LastErrorMessage());
         if (string.IsNullOrEmpty(message))

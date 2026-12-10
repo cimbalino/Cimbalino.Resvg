@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 namespace Resvg.Interop;
 
@@ -88,15 +89,8 @@ internal struct RvnOptions
     public uint AllowExternalFiles;
 }
 
-internal sealed class FontDatabaseHandle : SafeHandle
+internal sealed class FontDatabaseHandle() : SafeHandleZeroOrMinusOneIsInvalid(ownsHandle: true)
 {
-    public FontDatabaseHandle()
-        : base(nint.Zero, ownsHandle: true)
-    {
-    }
-
-    public override bool IsInvalid => handle == nint.Zero;
-
     protected override bool ReleaseHandle()
     {
         NativeMethods.FontDbFree(handle);
@@ -104,15 +98,8 @@ internal sealed class FontDatabaseHandle : SafeHandle
     }
 }
 
-internal sealed class SvgDocumentHandle : SafeHandle
+internal sealed class SvgDocumentHandle() : SafeHandleZeroOrMinusOneIsInvalid(ownsHandle: true)
 {
-    public SvgDocumentHandle()
-        : base(nint.Zero, ownsHandle: true)
-    {
-    }
-
-    public override bool IsInvalid => handle == nint.Zero;
-
     protected override bool ReleaseHandle()
     {
         NativeMethods.DocumentFree(handle);

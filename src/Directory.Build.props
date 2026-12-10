@@ -23,7 +23,7 @@
     <PackageTags>svg;svgz;resvg;render;rasterize;image;thumbnail</PackageTags>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
 
-    <!-- Version of resvg bundled in the native library; keep in sync with src/resvg_net/Cargo.toml. -->
+    <!-- Version of resvg bundled in the native library; checked against the native library by its resvg_version_is_in_sync test. -->
     <ResvgVersion>0.51.0</ResvgVersion>
   </PropertyGroup>
 

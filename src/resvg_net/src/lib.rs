@@ -31,7 +31,8 @@ pub use pixels::{AlphaMode, PixelFormat};
 /// run against a native library with a different value.
 pub const ABI_VERSION: u32 = 1;
 
-/// Version of resvg this library is built against (kept in sync with Cargo.toml).
+/// Version of resvg this library is built against. `resvg_version_is_in_sync` checks it
+/// against Cargo.lock and `ResvgVersion` in src/Directory.Build.props.
 const RESVG_VERSION: &CStr = c"0.51.0";
 const WRAPPER_VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "\0");
 
@@ -131,12 +132,8 @@ unsafe fn to_usvg_options(opts: *const RvnOptions) -> Result<(usvg::Options, boo
     // SAFETY: guaranteed by the caller.
     let o = unsafe { &*opts };
 
-    if o.dpi > 0.0 && o.dpi.is_finite() {
-        out.dpi = o.dpi;
-    }
-    if o.font_size > 0.0 && o.font_size.is_finite() {
-        out.font_size = o.font_size;
-    }
+    out.dpi = positive_or(o.dpi, out.dpi);
+    out.font_size = positive_or(o.font_size, out.font_size);
     // SAFETY: the strings are guaranteed by the caller.
     unsafe {
         if let Some(family) = opt_str(o.font_family, "font_family")? {
@@ -188,20 +185,22 @@ unsafe fn to_usvg_options(opts: *const RvnOptions) -> Result<(usvg::Options, boo
         }
     };
 
-    let w = if o.default_width > 0.0 {
-        o.default_width
-    } else {
-        100.0
-    };
-    let h = if o.default_height > 0.0 {
-        o.default_height
-    } else {
-        100.0
-    };
-    out.default_size = usvg::Size::from_wh(w, h)
-        .ok_or_else(|| Error::InvalidArgument("invalid default size".to_owned()))?;
+    out.default_size = usvg::Size::from_wh(
+        positive_or(o.default_width, out.default_size.width()),
+        positive_or(o.default_height, out.default_size.height()),
+    )
+    .ok_or_else(|| Error::InvalidArgument("invalid default size".to_owned()))?;
 
     Ok((out, o.allow_external_files != 0))
+}
+
+/// Returns `value` when it is positive and finite, otherwise `default`.
+fn positive_or(value: f32, default: f32) -> f32 {
+    if value > 0.0 && value.is_finite() {
+        value
+    } else {
+        default
+    }
 }
 
 /// Decompresses gzip (svgz) input, refusing output larger than [`MAX_DECOMPRESSED_SIZE`].
@@ -309,16 +308,27 @@ impl Document {
             ));
         }
 
-        let mut pixmap = tiny_skia::Pixmap::new(width, height)
-            .ok_or_else(|| Error::InvalidArgument("cannot allocate pixmap".to_owned()))?;
-        resvg::render(&self.tree, transform, &mut pixmap.as_mut());
-
-        for (src_row, dst_row) in pixmap
-            .data()
-            .chunks_exact(row_bytes)
-            .zip(dest.chunks_mut(stride))
-        {
-            pixels::convert_row(src_row, &mut dst_row[..row_bytes], format, alpha);
+        if stride == row_bytes {
+            // Tightly packed: render straight into the caller's buffer.
+            let dest = &mut dest[..required];
+            dest.fill(0);
+            let mut pixmap = tiny_skia::PixmapMut::from_bytes(dest, width, height)
+                .ok_or_else(|| Error::InvalidArgument("cannot wrap buffer".to_owned()))?;
+            resvg::render(&self.tree, transform, &mut pixmap);
+            pixels::convert_in_place(dest, format, alpha);
+        } else {
+            let mut pixmap = tiny_skia::Pixmap::new(width, height)
+                .ok_or_else(|| Error::InvalidArgument("cannot allocate pixmap".to_owned()))?;
+            resvg::render(&self.tree, transform, &mut pixmap.as_mut());
+            for (src_row, dst_row) in pixmap
+                .data()
+                .chunks_exact(row_bytes)
+                .zip(dest.chunks_mut(stride))
+            {
+                let dst_row = &mut dst_row[..row_bytes];
+                dst_row.copy_from_slice(src_row);
+                pixels::convert_in_place(dst_row, format, alpha);
+            }
         }
         Ok(())
     }
@@ -363,15 +373,8 @@ pub unsafe extern "C" fn rvn_fontdb_new(
     load_system_fonts: u32,
     out: *mut *mut FontDatabase,
 ) -> RvnStatus {
-    ffi_guard(|| {
-        if out.is_null() {
-            return Err(Error::InvalidArgument("out is null".to_owned()));
-        }
-        let db = Box::new(FontDatabase::new(load_system_fonts != 0));
-        // SAFETY: `out` is non-null and valid per the contract.
-        unsafe { *out = Box::into_raw(db) };
-        Ok(())
-    })
+    // SAFETY: guaranteed by the caller.
+    ffi_guard(|| unsafe { write_out(out, FontDatabase::new(load_system_fonts != 0)) })
 }
 
 /// Adds a font (TTF/OTF/TTC) from memory. Fails once the database has been used.
@@ -402,8 +405,7 @@ pub unsafe extern "C" fn rvn_fontdb_load_font_file(
 ) -> RvnStatus {
     ffi_guard(|| {
         // SAFETY: guaranteed by the caller.
-        let (db, path) = unsafe { (handle(db, "db")?, opt_str(path, "path")?) };
-        let path = path.ok_or_else(|| Error::InvalidArgument("path is null".to_owned()))?;
+        let (db, path) = unsafe { (handle(db, "db")?, req_str(path, "path")?) };
         db.load_font_file(path)
     })
 }
@@ -414,10 +416,8 @@ pub unsafe extern "C" fn rvn_fontdb_load_font_file(
 /// `db` must be null or a handle from [`rvn_fontdb_new`] not yet freed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rvn_fontdb_free(db: *mut FontDatabase) {
-    if !db.is_null() {
-        // SAFETY: guaranteed by the caller.
-        let _ = catch_unwind(AssertUnwindSafe(|| drop(unsafe { Box::from_raw(db) })));
-    }
+    // SAFETY: guaranteed by the caller.
+    unsafe { free_box(db) }
 }
 
 /// Parses SVG or svgz data.
@@ -436,9 +436,6 @@ pub unsafe extern "C" fn rvn_document_parse(
     out: *mut *mut Document,
 ) -> RvnStatus {
     ffi_guard(|| {
-        if out.is_null() {
-            return Err(Error::InvalidArgument("out is null".to_owned()));
-        }
         // SAFETY: guaranteed by the caller.
         let (data, (opts, allow_external), fonts) = unsafe {
             (
@@ -448,9 +445,8 @@ pub unsafe extern "C" fn rvn_document_parse(
             )
         };
         let doc = parse_document(data, &opts, allow_external, fonts)?;
-        // SAFETY: `out` is non-null and valid per the contract.
-        unsafe { *out = Box::into_raw(Box::new(doc)) };
-        Ok(())
+        // SAFETY: guaranteed by the caller.
+        unsafe { write_out(out, doc) }
     })
 }
 
@@ -538,9 +534,40 @@ pub unsafe extern "C" fn rvn_render(
 /// `doc` must be null or a handle from [`rvn_document_parse`] not yet freed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rvn_document_free(doc: *mut Document) {
-    if !doc.is_null() {
+    // SAFETY: guaranteed by the caller.
+    unsafe { free_box(doc) }
+}
+
+/// Reads a required UTF-8 C string.
+///
+/// # Safety
+/// `ptr` must be null or point to a NUL-terminated string.
+unsafe fn req_str<'a>(ptr: *const c_char, name: &str) -> Result<&'a str, Error> {
+    // SAFETY: guaranteed by the caller.
+    unsafe { opt_str(ptr, name) }?.ok_or_else(|| Error::InvalidArgument(format!("{name} is null")))
+}
+
+/// Moves `value` to the heap and hands ownership to the caller through `out`.
+///
+/// # Safety
+/// `out` must be null or valid for writes.
+unsafe fn write_out<T>(out: *mut *mut T, value: T) -> Result<(), Error> {
+    if out.is_null() {
+        return Err(Error::InvalidArgument("out is null".to_owned()));
+    }
+    // SAFETY: non-null, and valid for writes per the contract.
+    unsafe { *out = Box::into_raw(Box::new(value)) };
+    Ok(())
+}
+
+/// Releases a handle created by [`write_out`]. Null is ignored.
+///
+/// # Safety
+/// `ptr` must be null or a handle from [`write_out`] not yet freed.
+unsafe fn free_box<T>(ptr: *mut T) {
+    if !ptr.is_null() {
         // SAFETY: guaranteed by the caller.
-        let _ = catch_unwind(AssertUnwindSafe(|| drop(unsafe { Box::from_raw(doc) })));
+        let _ = catch_unwind(AssertUnwindSafe(|| drop(unsafe { Box::from_raw(ptr) })));
     }
 }
 
@@ -572,6 +599,21 @@ mod tests {
 
     fn parse(svg: &[u8]) -> Result<Document, Error> {
         parse_document(svg, &usvg::Options::default(), false, None)
+    }
+
+    #[test]
+    fn resvg_version_is_in_sync() {
+        let version = RESVG_VERSION.to_str().unwrap();
+        let lock = include_str!("../../../Cargo.lock");
+        assert!(
+            lock.contains(&format!("name = \"resvg\"\nversion = \"{version}\"")),
+            "Cargo.lock does not resolve resvg {version}"
+        );
+        let props = include_str!("../../Directory.Build.props");
+        assert!(
+            props.contains(&format!("<ResvgVersion>{version}</ResvgVersion>")),
+            "src/Directory.Build.props does not declare ResvgVersion {version}"
+        );
     }
 
     #[test]

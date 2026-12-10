@@ -1,5 +1,11 @@
 name: Set up Rust
-description: Installs rustup when the runner does not have it, then the toolchain, components and targets pinned in rust-toolchain.toml.
+description: Installs rustup when the runner does not have it, then the toolchain, components and targets pinned in rust-toolchain.toml, and restores the cargo build cache.
+
+inputs:
+  cache-key:
+    description: Extra key for the cargo build cache, to keep matrix jobs apart.
+    required: false
+    default: ''
 
 runs:
   using: composite
@@ -32,3 +38,7 @@ runs:
         rustup toolchain install
         if ($LASTEXITCODE -ne 0) { throw "rustup toolchain install failed ($LASTEXITCODE)" }
         rustup show active-toolchain
+
+    - uses: Swatinem/rust-cache@v2
+      with:
+        key: ${{ inputs.cache-key }}

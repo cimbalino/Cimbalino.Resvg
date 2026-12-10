@@ -18,11 +18,10 @@ internal static class TestSvgs
 
     public static (byte B, byte G, byte R, byte A) PixelBgra(SvgBitmap bitmap, int x, int y)
     {
+        Assert.Equal(SvgPixelFormat.Bgra8888, bitmap.Format);
         var i = (y * bitmap.Stride) + (x * 4);
         var p = bitmap.Pixels;
-        return bitmap.Format == SvgPixelFormat.Bgra8888
-            ? (p[i], p[i + 1], p[i + 2], p[i + 3])
-            : (p[i + 2], p[i + 1], p[i], p[i + 3]);
+        return (p[i], p[i + 1], p[i + 2], p[i + 3]);
     }
 
     public static bool HasVisiblePixels(SvgBitmap bitmap)

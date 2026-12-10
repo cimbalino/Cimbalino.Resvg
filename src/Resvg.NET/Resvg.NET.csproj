@@ -8,7 +8,6 @@
     <IsTrimmable>true</IsTrimmable>
     <IsAotCompatible>true</IsAotCompatible>
 
-    <PackageId>Resvg.NET</PackageId>
     <Title>Resvg.NET</Title>
     <Description>Unofficial .NET bindings for resvg $(ResvgVersion) (https://github.com/linebender/resvg), a fast, safe SVG renderer written in Rust. Renders SVG and SVGZ files to raw RGBA/BGRA pixel buffers with no UI framework dependency. Native binaries for Windows, Linux and macOS (x64 and ARM64) come from the Resvg.NET.NativeAssets.* packages, which are included by default.</Description>
     <IncludeSymbols>true</IncludeSymbols>

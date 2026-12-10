@@ -22,39 +22,34 @@ public class FontTests
         Assert.False(TestSvgs.HasVisiblePixels(doc.Render(200, 60)));
     }
 
-    [Fact]
-    public void Text_is_drawn_with_a_font_loaded_from_file()
+    public enum FontSource
     {
-        var font = FindTestFont();
-        Assert.SkipWhen(font is null, "No known test font found on this machine.");
-
-        using var fonts = new FontDatabase();
-        fonts.AddFontFile(font.Value.Path);
-        using var doc = SvgDocument.Parse(TestSvgs.Text(font.Value.Family), new SvgOptions { FontDatabase = fonts });
-
-        Assert.True(TestSvgs.HasVisiblePixels(doc.Render(200, 60)));
+        File,
+        Memory,
+        System,
     }
 
-    [Fact]
-    public void Text_is_drawn_with_a_font_loaded_from_memory()
+    [Theory]
+    [InlineData(FontSource.File)]
+    [InlineData(FontSource.Memory)]
+    [InlineData(FontSource.System)]
+    public void Text_is_drawn_with_a_font_database(FontSource source)
     {
         var font = FindTestFont();
         Assert.SkipWhen(font is null, "No known test font found on this machine.");
 
-        using var fonts = new FontDatabase();
-        fonts.AddFont(File.ReadAllBytes(font.Value.Path));
-        using var doc = SvgDocument.Parse(TestSvgs.Text(font.Value.Family), new SvgOptions { FontDatabase = fonts });
+        using var fonts = source == FontSource.System ? null : new FontDatabase();
+        if (source == FontSource.File)
+        {
+            fonts!.AddFontFile(font.Value.Path);
+        }
+        else if (source == FontSource.Memory)
+        {
+            fonts!.AddFont(File.ReadAllBytes(font.Value.Path));
+        }
 
-        Assert.True(TestSvgs.HasVisiblePixels(doc.Render(200, 60)));
-    }
-
-    [Fact]
-    public void Text_is_drawn_with_system_fonts()
-    {
-        var font = FindTestFont();
-        Assert.SkipWhen(font is null, "No known test font found on this machine.");
-
-        using var doc = SvgDocument.Parse(TestSvgs.Text(font.Value.Family));
+        var options = fonts is null ? SvgOptions.Default : new SvgOptions { FontDatabase = fonts };
+        using var doc = SvgDocument.Parse(TestSvgs.Text(font.Value.Family), options);
 
         Assert.True(TestSvgs.HasVisiblePixels(doc.Render(200, 60)));
     }

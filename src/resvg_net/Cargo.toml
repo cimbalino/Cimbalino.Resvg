@@ -10,7 +10,7 @@ rust-version.workspace = true
 
 [lib]
 name = "resvg_net"
-crate-type = ["cdylib", "rlib"]
+crate-type = ["cdylib"]
 
 [dependencies]
 # svgz is deliberately off: the wrapper decompresses gzip input itself with a size cap.

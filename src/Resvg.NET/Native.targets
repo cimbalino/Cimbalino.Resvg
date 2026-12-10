@@ -9,15 +9,16 @@
 
     Properties:
       CargoExe           cargo executable (default: cargo from PATH)
-      CargoProfile       cargo profile: release (default) or dev; release is used even for Debug
-                         builds because unoptimised resvg is very slow
+      CargoProfile       cargo profile: local (default; release without LTO), release or dev; an
+                         optimised profile is used even for Debug builds because unoptimised resvg
+                         is very slow
       CargoExtraArgs     extra arguments for cargo build
   -->
 
   <PropertyGroup>
     <NativeLibraryName>resvg_net</NativeLibraryName>
     <CargoExe Condition="'$(CargoExe)' == ''">cargo</CargoExe>
-    <CargoProfile Condition="'$(CargoProfile)' == ''">release</CargoProfile>
+    <CargoProfile Condition="'$(CargoProfile)' == ''">local</CargoProfile>
     <_CargoProfileDir>$(CargoProfile)</_CargoProfileDir>
     <_CargoProfileDir Condition="'$(CargoProfile)' == 'dev'">debug</_CargoProfileDir>
     <CargoTargetDir>$(RepoRoot)target\</CargoTargetDir>

@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <AssemblyMetadata Include="ResvgVersion" Value="$(ResvgVersion)" />
   </ItemGroup>
 
 </Project>
