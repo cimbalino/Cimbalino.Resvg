@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Resvg.Interop;
+namespace Cimbalino.Resvg.Interop;
 
 /// <summary>Loads and validates the native library, and turns status codes into exceptions.</summary>
 internal static unsafe class Native
@@ -28,7 +28,7 @@ internal static unsafe class Native
             return new ResvgException(
                 ResvgStatus.LibraryNotLoaded,
                 $"The native library '{NativeMethods.LibraryName}' could not be loaded for {RuntimeInformation.RuntimeIdentifier}. " +
-                "Make sure the Resvg.NET package's runtimes folder is deployed with the application.",
+                "Make sure the Cimbalino.Resvg package's runtimes folder is deployed with the application.",
                 ex);
         }
 
@@ -36,7 +36,7 @@ internal static unsafe class Native
         {
             return new ResvgException(
                 ResvgStatus.LibraryNotLoaded,
-                $"The native library '{NativeMethods.LibraryName}' has ABI version {abi}, but this version of Resvg.NET requires {NativeMethods.ExpectedAbiVersion}. " +
+                $"The native library '{NativeMethods.LibraryName}' has ABI version {abi}, but this version of Cimbalino.Resvg requires {NativeMethods.ExpectedAbiVersion}. " +
                 "Another copy of the library is probably being loaded.");
         }
 

@@ -2,9 +2,9 @@ using System.Buffers;
 using System.Numerics;
 using System.Runtime.InteropServices.Marshalling;
 using System.Text;
-using Resvg.Interop;
+using Cimbalino.Resvg.Interop;
 
-namespace Resvg;
+namespace Cimbalino.Resvg;
 
 /// <summary>
 /// A parsed SVG or SVGZ document that can be rendered to pixels.

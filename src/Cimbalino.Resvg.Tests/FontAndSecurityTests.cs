@@ -1,4 +1,4 @@
-namespace Resvg.Tests;
+namespace Cimbalino.Resvg.Tests;
 
 public class FontTests
 {

@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Resvg.Tests;
+namespace Cimbalino.Resvg.Tests;
 
 public class RenderTests
 {

@@ -1,4 +1,4 @@
-namespace Resvg;
+namespace Cimbalino.Resvg;
 
 /// <summary>The channel order of rendered pixels.</summary>
 public enum ResvgPixelFormat

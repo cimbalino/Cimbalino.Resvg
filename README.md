@@ -1,8 +1,8 @@
-# Resvg.NET
+# Cimbalino.Resvg
 
 Unofficial .NET bindings for [resvg](https://github.com/linebender/resvg), a fast and safe SVG renderer written in Rust.
 
-Resvg.NET renders SVG and SVGZ files to raw RGBA or BGRA pixel buffers. It has no UI framework dependency, so the pixels can go into anything: a Windows `HBITMAP`, WIC, WPF, WinUI, SkiaSharp, ImageSharp, or a PNG encoder.
+Cimbalino.Resvg renders SVG and SVGZ files to raw RGBA or BGRA pixel buffers. It has no UI framework dependency, so the pixels can go into anything: a Windows `HBITMAP`, WIC, WPF, WinUI, SkiaSharp, ImageSharp, or a PNG encoder.
 
 - Renders in-process, with no browser engine
 - Native binaries for Windows, Linux and macOS, on x64 and ARM64
@@ -15,26 +15,26 @@ Resvg.NET renders SVG and SVGZ files to raw RGBA or BGRA pixel buffers. It has n
 ## Install
 
 ```shell
-dotnet add package Resvg.NET
+dotnet add package Cimbalino.Resvg
 ```
 
 ### Packages
 
 | Package | Contents |
 |---|---|
-| `Resvg.NET` | The .NET API. Depends on the three packages below, so it works on every supported OS out of the box. |
-| `Resvg.NET.NativeAssets.Windows` | Native library for `win-x64` and `win-arm64` |
-| `Resvg.NET.NativeAssets.Linux` | Native library for `linux-x64` and `linux-arm64` (glibc 2.35 or later) |
-| `Resvg.NET.NativeAssets.macOS` | Native library for `osx-x64` and `osx-arm64` (macOS 11 or later) |
+| `Cimbalino.Resvg` | The .NET API. Depends on the three packages below, so it works on every supported OS out of the box. |
+| `Cimbalino.Resvg.NativeAssets.Windows` | Native library for `win-x64` and `win-arm64` |
+| `Cimbalino.Resvg.NativeAssets.Linux` | Native library for `linux-x64` and `linux-arm64` (glibc 2.35 or later) |
+| `Cimbalino.Resvg.NativeAssets.macOS` | Native library for `osx-x64` and `osx-arm64` (macOS 11 or later) |
 
 All four packages always have the same version.
 
 If your app only runs on some of these, exclude the others by referencing them directly with `ExcludeAssets="all"`:
 
 ```xml
-<PackageReference Include="Resvg.NET" Version="0.1.0" />
-<PackageReference Include="Resvg.NET.NativeAssets.Linux" Version="0.1.0" ExcludeAssets="all" />
-<PackageReference Include="Resvg.NET.NativeAssets.macOS" Version="0.1.0" ExcludeAssets="all" />
+<PackageReference Include="Cimbalino.Resvg" Version="0.1.0" />
+<PackageReference Include="Cimbalino.Resvg.NativeAssets.Linux" Version="0.1.0" ExcludeAssets="all" />
+<PackageReference Include="Cimbalino.Resvg.NativeAssets.macOS" Version="0.1.0" ExcludeAssets="all" />
 ```
 
 Apps built for a specific runtime identifier (`-r win-x64`, for example) only copy that runtime's library anyway; excluding packages also keeps other platforms' binaries out of builds that have no runtime identifier.
@@ -42,7 +42,7 @@ Apps built for a specific runtime identifier (`-r win-x64`, for example) only co
 ## Usage
 
 ```csharp
-using Resvg;
+using Cimbalino.Resvg;
 
 using var document = ResvgDocument.LoadFile("image.svg");
 
@@ -108,16 +108,16 @@ Requirements:
 - Rust, installed with [rustup](https://rustup.rs) (`winget install --id Rustlang.Rustup -e` on Windows). The toolchain version and targets pinned in `rust-toolchain.toml` are installed automatically on the first build.
 - On Windows, the MSVC C++ build tools (Visual Studio "Desktop development with C++" workload)
 
-Open `src/Resvg.NET.slnx` in Visual Studio or Rider, or run:
+Open `src/Cimbalino.Resvg.slnx` in Visual Studio or Rider, or run:
 
 ```shell
-dotnet test --solution src/Resvg.NET.slnx
+dotnet test --solution src/Cimbalino.Resvg.slnx
 ```
 
 Building the library runs `cargo build` for your machine's platform and copies the native library next to the managed assembly. Rust code can be debugged in Visual Studio using native or mixed-mode debugging; set `CargoProfile=dev` for an unoptimised native build.
 
-Release packages are produced by CI, which builds the native library on each platform, then packs `Resvg.NET` and the `Resvg.NET.NativeAssets.*` packages together with `-p:NativeArtifactsDir=<folder>` (one subfolder per runtime identifier). The native asset projects only pack prebuilt libraries; local builds and tests use the library cargo builds for your machine.
+Release packages are produced by CI, which builds the native library on each platform, then packs `Cimbalino.Resvg` and the `Cimbalino.Resvg.NativeAssets.*` packages together with `-p:NativeArtifactsDir=<folder>` (one subfolder per runtime identifier). The native asset projects only pack prebuilt libraries; local builds and tests use the library cargo builds for your machine.
 
 ## License
 
-Resvg.NET is licensed under the [MIT license](LICENSE.txt). resvg and its dependencies are licensed under their own terms, listed in `THIRD-PARTY-NOTICES.txt` in each `Resvg.NET.NativeAssets.*` package.
+Cimbalino.Resvg is licensed under the [MIT license](LICENSE.txt). resvg and its dependencies are licensed under their own terms, listed in `THIRD-PARTY-NOTICES.txt` in each `Cimbalino.Resvg.NativeAssets.*` package.

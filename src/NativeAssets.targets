@@ -1,6 +1,6 @@
 <Project>
   <!--
-    Shared by the Resvg.NET.NativeAssets.* projects. Each one is a content-only package holding
+    Shared by the Cimbalino.Resvg.NativeAssets.* projects. Each one is a content-only package holding
     the native resvg_net library for one OS, under runtimes/<rid>/native/.
 
     The libraries are built by CI on each platform and collected into one folder per runtime

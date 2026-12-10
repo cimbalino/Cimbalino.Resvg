@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="../.cargo/config.toml" />
+    <File Path="../Cargo.toml" />
+    <File Path="../global.json" />
+    <File Path="../README.md" />
+    <File Path="../rust-toolchain.toml" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="NativeAssets.targets" />
+  </Folder>
+  <Folder Name="/NativeAssets/">
+    <Project Path="Cimbalino.Resvg.NativeAssets.Linux/Cimbalino.Resvg.NativeAssets.Linux.csproj" />
+    <Project Path="Cimbalino.Resvg.NativeAssets.macOS/Cimbalino.Resvg.NativeAssets.macOS.csproj" />
+    <Project Path="Cimbalino.Resvg.NativeAssets.Windows/Cimbalino.Resvg.NativeAssets.Windows.csproj" />
+  </Folder>
+  <Project Path="Cimbalino.Resvg/Cimbalino.Resvg.csproj" />
+  <Project Path="Cimbalino.Resvg.Tests/Cimbalino.Resvg.Tests.csproj" />
+</Solution>

@@ -3,7 +3,7 @@
     Builds the native resvg_net library with cargo for the machine's own runtime identifier and
     copies it next to the managed assembly, so local builds, tests and Visual Studio debugging
     work without any packages. Nothing built here is packed: the shipped native libraries come
-    from CI and are packed into the Resvg.NET.NativeAssets.* packages (see ..\NativeAssets.targets).
+    from CI and are packed into the Cimbalino.Resvg.NativeAssets.* packages (see ..\NativeAssets.targets).
 
     cargo is skipped when SkipNativeBuild=true or NativeArtifactsDir is set (CI packing).
 
@@ -52,12 +52,12 @@
 
   <Target Name="CheckCargo" Condition="'$(_BuildNative)' == 'true'">
     <Error Condition="'$(_RustTarget)' == ''"
-           Text="Resvg.NET: building the native library on '$(NativeHostRid)' is not supported. Supported: win-x64, win-arm64, linux-x64, linux-arm64, osx-x64, osx-arm64. Build with -p:SkipNativeBuild=true to skip it." />
+           Text="Cimbalino.Resvg: building the native library on '$(NativeHostRid)' is not supported. Supported: win-x64, win-arm64, linux-x64, linux-arm64, osx-x64, osx-arm64. Build with -p:SkipNativeBuild=true to skip it." />
     <Exec Command="&quot;$(CargoExe)&quot; --version" IgnoreExitCode="true" StandardOutputImportance="low" StandardErrorImportance="low" EchoOff="true">
       <Output TaskParameter="ExitCode" PropertyName="_CargoExitCode" />
     </Exec>
     <Error Condition="'$(_CargoExitCode)' != '0'"
-           Text="Resvg.NET: the Rust toolchain (cargo) was not found, and it is needed to build the native library. Install it with 'winget install --id Rustlang.Rustup -e' on Windows, or from https://rustup.rs, then restart Visual Studio or your terminal. Windows builds also need the MSVC C++ build tools (Visual Studio 'Desktop development with C++' workload). The Rust version and targets pinned in rust-toolchain.toml are installed automatically on the first build. To use a cargo that is not on PATH, set the CargoExe property." />
+           Text="Cimbalino.Resvg: the Rust toolchain (cargo) was not found, and it is needed to build the native library. Install it with 'winget install --id Rustlang.Rustup -e' on Windows, or from https://rustup.rs, then restart Visual Studio or your terminal. Windows builds also need the MSVC C++ build tools (Visual Studio 'Desktop development with C++' workload). The Rust version and targets pinned in rust-toolchain.toml are installed automatically on the first build. To use a cargo that is not on PATH, set the CargoExe property." />
   </Target>
 
   <Target Name="BuildNativeLibrary"

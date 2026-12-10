@@ -5,7 +5,7 @@ members = ["src/resvg_net"]
 [workspace.package]
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/pedrolamas/Resvg.NET"
+repository = "https://github.com/cimbalino/Cimbalino.Resvg"
 rust-version = "1.89"
 
 [profile.release]
@@ -17,7 +17,7 @@ panic = "unwind"
 debug = "line-tables-only"
 split-debuginfo = "packed"
 
-# Used by local MSBuild builds (see src/Resvg.NET/Native.targets): optimised like release,
+# Used by local MSBuild builds (see src/Cimbalino.Resvg/Native.targets): optimised like release,
 # without the slow fat-LTO link.
 [profile.local]
 inherits = "release"

@@ -110,10 +110,10 @@ jobs:
 
       - uses: actions/cache@v6
         with:
-          # The packed Resvg.NET packages change every run, so they are left out.
+          # The packed Cimbalino.Resvg packages change every run, so they are left out.
           path: |
             ~/.nuget/packages
-            !~/.nuget/packages/resvg.net*
+            !~/.nuget/packages/cimbalino.resvg*
           key: nuget-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('global.json', 'src/Directory.Packages.props', 'src/**/*.csproj') }}
           restore-keys: nuget-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
 
@@ -134,17 +134,17 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
             version="${GITHUB_REF_NAME#v}"
           else
-            base=$(dotnet msbuild src/Resvg.NET/Resvg.NET.csproj -getProperty:Version)
+            base=$(dotnet msbuild src/Cimbalino.Resvg/Cimbalino.Resvg.csproj -getProperty:Version)
             version="$base-ci.$GITHUB_RUN_NUMBER"
           fi
           echo "Version: $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      # Packs Resvg.NET plus one Resvg.NET.NativeAssets.* package per OS. Each native package
+      # Packs Cimbalino.Resvg plus one Cimbalino.Resvg.NativeAssets.* package per OS. Each native package
       # fails to pack unless both of its runtimes are present in artifacts/native.
       - name: Pack
         run: >
-          dotnet pack src/Resvg.NET.slnx
+          dotnet pack src/Cimbalino.Resvg.slnx
           -c Release
           -o artifacts/package
           -p:Version=${{ steps.version.outputs.version }}
@@ -185,10 +185,10 @@ jobs:
 
       - uses: actions/cache@v6
         with:
-          # The packed Resvg.NET packages change every run, so they are left out.
+          # The packed Cimbalino.Resvg packages change every run, so they are left out.
           path: |
             ~/.nuget/packages
-            !~/.nuget/packages/resvg.net*
+            !~/.nuget/packages/cimbalino.resvg*
           key: nuget-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('global.json', 'src/Directory.Packages.props', 'src/**/*.csproj') }}
           restore-keys: nuget-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
 
@@ -197,13 +197,13 @@ jobs:
           name: package
           path: artifacts/package
 
-      # Tests reference only the packed Resvg.NET package (not the projects), so this checks that
+      # Tests reference only the packed Cimbalino.Resvg package (not the projects), so this checks that
       # its NativeAssets dependencies resolve and the right native library loads on every platform.
       - name: Test
         shell: bash
         run: >
           dotnet test
-          --project src/Resvg.NET.Tests/Resvg.NET.Tests.csproj
+          --project src/Cimbalino.Resvg.Tests/Cimbalino.Resvg.Tests.csproj
           -c Release
           -p:UsePackedPackage=true
           -p:ResvgPackageVersion=${{ needs.pack.outputs.version }}

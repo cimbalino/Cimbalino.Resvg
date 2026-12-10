@@ -1,11 +1,11 @@
-using Resvg.Interop;
+using Cimbalino.Resvg.Interop;
 
-namespace Resvg;
+namespace Cimbalino.Resvg;
 
 /// <summary>Information about the native library.</summary>
 public static class ResvgLibrary
 {
-    /// <summary>Gets the version of the native Resvg.NET wrapper library.</summary>
+    /// <summary>Gets the version of the native Cimbalino.Resvg wrapper library.</summary>
     public static unsafe string Version
     {
         get

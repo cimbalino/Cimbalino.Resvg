@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
-namespace Resvg.Interop;
+namespace Cimbalino.Resvg.Interop;
 
 /// <summary>P/Invoke declarations for the native <c>resvg_net</c> library.</summary>
 internal static unsafe partial class NativeMethods

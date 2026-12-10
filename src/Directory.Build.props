@@ -15,9 +15,9 @@
     <Version>0.1.0</Version>
     <Authors>Pedro Lamas</Authors>
     <Copyright>Copyright (c) Pedro Lamas</Copyright>
-    <RepositoryUrl>https://github.com/pedrolamas/Resvg.NET</RepositoryUrl>
+    <RepositoryUrl>https://github.com/cimbalino/Cimbalino.Resvg</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageProjectUrl>https://github.com/pedrolamas/Resvg.NET</PackageProjectUrl>
+    <PackageProjectUrl>https://github.com/cimbalino/Cimbalino.Resvg</PackageProjectUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>svg;svgz;resvg;render;rasterize;image;thumbnail</PackageTags>

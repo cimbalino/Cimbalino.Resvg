@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.Build.NoTargets">
+
+  <PropertyGroup>
+    <Description>Native macOS (11+) libraries (x64 and Apple silicon) for Cimbalino.Resvg, built from resvg $(ResvgVersion). Referenced automatically by the Cimbalino.Resvg package; reference it directly with ExcludeAssets="all" to leave these binaries out.</Description>
+    <NativeAssetsRuntimeIdentifiers>osx-x64;osx-arm64</NativeAssetsRuntimeIdentifiers>
+  </PropertyGroup>
+
+  <Import Project="..\NativeAssets.targets" />
+
+</Project>

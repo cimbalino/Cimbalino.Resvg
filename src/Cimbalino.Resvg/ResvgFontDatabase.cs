@@ -1,6 +1,6 @@
-using Resvg.Interop;
+using Cimbalino.Resvg.Interop;
 
-namespace Resvg;
+namespace Cimbalino.Resvg;
 
 /// <summary>
 /// A set of fonts used to render text in SVG documents.

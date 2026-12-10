@@ -1,4 +1,4 @@
-namespace Resvg;
+namespace Cimbalino.Resvg;
 
 /// <summary>The default anti-aliasing of shapes, used when a shape's <c>shape-rendering</c> is <c>auto</c>.</summary>
 public enum ResvgShapeRendering

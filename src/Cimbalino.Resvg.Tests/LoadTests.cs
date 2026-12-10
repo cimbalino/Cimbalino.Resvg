@@ -2,7 +2,7 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Text;
 
-namespace Resvg.Tests;
+namespace Cimbalino.Resvg.Tests;
 
 public class LoadTests
 {

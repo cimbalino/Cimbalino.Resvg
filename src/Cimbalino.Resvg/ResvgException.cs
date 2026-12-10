@@ -1,4 +1,4 @@
-namespace Resvg;
+namespace Cimbalino.Resvg;
 
 /// <summary>Describes why a resvg operation failed.</summary>
 public enum ResvgStatus
@@ -24,7 +24,7 @@ public enum ResvgStatus
     /// <summary>An unexpected internal error occurred in the native library.</summary>
     InternalError = 6,
 
-    /// <summary>The native library could not be loaded or does not match this version of Resvg.NET.</summary>
+    /// <summary>The native library could not be loaded or does not match this version of Cimbalino.Resvg.</summary>
     LibraryNotLoaded = 1000,
 }
 

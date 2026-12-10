@@ -6,7 +6,7 @@
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
-    <!-- Used only when the tests run against a packed Resvg.NET (UsePackedPackage=true). -->
-    <PackageVersion Include="Resvg.NET" Version="$(ResvgPackageVersion)" Condition="'$(ResvgPackageVersion)' != ''" />
+    <!-- Used only when the tests run against a packed Cimbalino.Resvg (UsePackedPackage=true). -->
+    <PackageVersion Include="Cimbalino.Resvg" Version="$(ResvgPackageVersion)" Condition="'$(ResvgPackageVersion)' != ''" />
   </ItemGroup>
 </Project>

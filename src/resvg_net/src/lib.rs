@@ -1,4 +1,4 @@
-//! C ABI over [resvg](https://github.com/linebender/resvg) consumed by the Resvg.NET
+//! C ABI over [resvg](https://github.com/linebender/resvg) consumed by the Cimbalino.Resvg
 //! managed bindings through P/Invoke.
 //!
 //! Conventions:
