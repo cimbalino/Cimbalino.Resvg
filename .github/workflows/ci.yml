@@ -10,7 +10,7 @@ on:
     outputs:
       version:
         description: The version of the package that was built.
-        value: ${{ jobs.pack.outputs.version }}
+        value: ${{ jobs.version.outputs.version }}
 
 permissions:
   contents: read
@@ -21,6 +21,27 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Determine version
+        id: version
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            base=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Directory.Build.props)
+            version="$base-ci.$GITHUB_RUN_NUMBER"
+          fi
+          echo "Version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   rust-checks:
     name: Rust checks
     runs-on: ubuntu-22.04
@@ -49,6 +70,7 @@ jobs:
 
   native:
     name: Native ${{ matrix.rid }}
+    needs: version
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -63,6 +85,8 @@ jobs:
     env:
       # Oldest supported macOS; Linux binaries target the glibc of Ubuntu 22.04 (2.35).
       MACOSX_DEPLOYMENT_TARGET: '11.0'
+      # Stamped into the Windows version resource of resvg_net.dll (see src/resvg_net/build.rs).
+      CIMBALINO_RESVG_VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v2
@@ -72,6 +96,16 @@ jobs:
 
       - name: Build
         run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Check version resource
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $info = (Get-Item "target/${{ matrix.target }}/release/${{ matrix.lib }}").VersionInfo
+          $info | Format-List FileVersion, ProductVersion, ProductName
+          if ($info.ProductVersion -ne $env:CIMBALINO_RESVG_VERSION) {
+            throw "ProductVersion '$($info.ProductVersion)' does not match '$env:CIMBALINO_RESVG_VERSION'"
+          }
 
       - name: Collect
         shell: bash
@@ -97,10 +131,8 @@ jobs:
 
   pack:
     name: Pack
-    needs: [rust-checks, native]
+    needs: [version, rust-checks, native]
     runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
 
@@ -127,19 +159,6 @@ jobs:
         with:
           name: notices
 
-      - name: Determine version
-        id: version
-        shell: bash
-        run: |
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            version="${GITHUB_REF_NAME#v}"
-          else
-            base=$(dotnet msbuild src/Cimbalino.Resvg/Cimbalino.Resvg.csproj -getProperty:Version)
-            version="$base-ci.$GITHUB_RUN_NUMBER"
-          fi
-          echo "Version: $version"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
       # Packs Cimbalino.Resvg plus one Cimbalino.Resvg.NativeAssets.* package per OS. Each native package
       # fails to pack unless both of its runtimes are present in artifacts/native.
       - name: Pack
@@ -147,7 +166,7 @@ jobs:
           dotnet pack src/Cimbalino.Resvg.slnx
           -c Release
           -o artifacts/package
-          -p:Version=${{ steps.version.outputs.version }}
+          -p:Version=${{ needs.version.outputs.version }}
           -p:NativeArtifactsDir="$GITHUB_WORKSPACE/artifacts/native"
 
       - name: List packages
@@ -161,7 +180,7 @@ jobs:
 
   test:
     name: Test ${{ matrix.rid }}
-    needs: pack
+    needs: [version, pack]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -206,5 +225,5 @@ jobs:
           --project src/Cimbalino.Resvg.Tests/Cimbalino.Resvg.Tests.csproj
           -c Release
           -p:UsePackedPackage=true
-          -p:ResvgPackageVersion=${{ needs.pack.outputs.version }}
+          -p:ResvgPackageVersion=${{ needs.version.outputs.version }}
           -p:RestoreAdditionalProjectSources="$GITHUB_WORKSPACE/artifacts/package"

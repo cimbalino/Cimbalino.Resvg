@@ -16,3 +16,7 @@ crate-type = ["cdylib"]
 # svgz is deliberately off: the wrapper decompresses gzip input itself with a size cap.
 resvg = { version = "=0.51.0", default-features = false, features = ["text", "system-fonts", "memmap-fonts", "raster-images"] }
 flate2 = "1.1"
+
+# Embeds a Windows version resource into the DLL (see build.rs).
+[target.'cfg(windows)'.build-dependencies]
+winresource = { version = "0.1", default-features = false }

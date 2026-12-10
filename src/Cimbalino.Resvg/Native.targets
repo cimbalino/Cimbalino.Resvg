@@ -68,6 +68,7 @@
           Outputs="$(_NativeLibraryPath)">
     <Exec Command="&quot;$(CargoExe)&quot; build --profile $(CargoProfile) --target $(_RustTarget) --target-dir &quot;$(CargoTargetDir.TrimEnd('\'))&quot; $(CargoExtraArgs)"
           WorkingDirectory="$(RepoRoot)"
+          EnvironmentVariables="CIMBALINO_RESVG_VERSION=$(Version)"
           CustomErrorRegularExpression="^error(\[E\d+\])?:"
           CustomWarningRegularExpression="^warning:" />
     <!-- cargo may leave the timestamp unchanged when nothing was rebuilt. -->
