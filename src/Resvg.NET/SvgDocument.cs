@@ -51,20 +51,22 @@ public sealed class SvgDocument : IDisposable
         {
             Dpi = options.Dpi,
             FontSize = options.DefaultFontSize,
-            FontFamily = (nint)Utf8StringMarshaller.ConvertToUnmanaged(options.DefaultFontFamily),
-            Languages = (nint)Utf8StringMarshaller.ConvertToUnmanaged(options.Languages is { Count: > 0 } languages ? string.Join(",", languages) : null),
             ShapeRendering = (uint)options.ShapeRendering,
             TextRendering = (uint)options.TextRendering,
             ImageRendering = (uint)options.ImageRendering,
             DefaultWidth = options.DefaultWidth,
             DefaultHeight = options.DefaultHeight,
-            StyleSheet = (nint)Utf8StringMarshaller.ConvertToUnmanaged(options.StyleSheet),
-            ResourcesDir = (nint)Utf8StringMarshaller.ConvertToUnmanaged(options.ResourcesDirectory),
             AllowExternalFiles = options.AllowExternalFiles ? 1u : 0u,
         };
 
         try
         {
+            // Allocated inside the try so the finally frees whatever was converted if one throws.
+            native.FontFamily = (nint)Utf8StringMarshaller.ConvertToUnmanaged(options.DefaultFontFamily);
+            native.Languages = (nint)Utf8StringMarshaller.ConvertToUnmanaged(options.Languages is { Count: > 0 } languages ? string.Join(",", languages) : null);
+            native.StyleSheet = (nint)Utf8StringMarshaller.ConvertToUnmanaged(options.StyleSheet);
+            native.ResourcesDir = (nint)Utf8StringMarshaller.ConvertToUnmanaged(options.ResourcesDirectory);
+
             fixed (byte* ptr = data)
             {
                 SvgDocumentHandle handle;

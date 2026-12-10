@@ -604,7 +604,8 @@ mod tests {
     #[test]
     fn resvg_version_is_in_sync() {
         let version = RESVG_VERSION.to_str().unwrap();
-        let lock = include_str!("../../../Cargo.lock");
+        // Strip CRs so the check also passes on checkouts with CRLF line endings.
+        let lock = include_str!("../../../Cargo.lock").replace('\r', "");
         assert!(
             lock.contains(&format!("name = \"resvg\"\nversion = \"{version}\"")),
             "Cargo.lock does not resolve resvg {version}"
