@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Resvg</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsTrimmable>true</IsTrimmable>
+    <IsAotCompatible>true</IsAotCompatible>
+
+    <PackageId>Resvg.NET</PackageId>
+    <Title>Resvg.NET</Title>
+    <Description>Unofficial .NET bindings for resvg $(ResvgVersion) (https://github.com/linebender/resvg), a fast, safe SVG renderer written in Rust. Renders SVG and SVGZ files to raw RGBA/BGRA pixel buffers with no UI framework dependency. Native binaries for Windows, Linux and macOS (x64 and ARM64) come from the Resvg.NET.NativeAssets.* packages, which are included by default.</Description>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <EnablePackageValidation>true</EnablePackageValidation>
+  </PropertyGroup>
+
+  <!--
+    The native libraries ship in one package per OS. They are build-order-only references here
+    (no assembly), but become package dependencies pinned to this exact version when packing.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\Resvg.NET.NativeAssets.Windows\Resvg.NET.NativeAssets.Windows.csproj" />
+    <ProjectReference Include="..\Resvg.NET.NativeAssets.Linux\Resvg.NET.NativeAssets.Linux.csproj" />
+    <ProjectReference Include="..\Resvg.NET.NativeAssets.macOS\Resvg.NET.NativeAssets.macOS.csproj" />
+  </ItemGroup>
+
+  <!-- NuGet turns project references into ">= version" dependencies; the managed and native packages must match exactly. -->
+  <Target Name="UseExactNativeAssetsVersions" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ExactProjectReferenceVersion Include="@(_ProjectReferencesWithVersions)" ProjectVersion="[%(_ProjectReferencesWithVersions.ProjectVersion)]" />
+      <_ProjectReferencesWithVersions Remove="@(_ProjectReferencesWithVersions)" />
+      <_ProjectReferencesWithVersions Include="@(_ExactProjectReferenceVersion)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Builds the native library for this machine with cargo so local builds, tests and debugging work. -->
+  <Import Project="Native.targets" />
+
+</Project>

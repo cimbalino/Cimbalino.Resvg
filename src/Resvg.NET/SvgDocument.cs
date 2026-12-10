@@ -1,0 +1,304 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Text;
+using Resvg.Interop;
+
+namespace Resvg;
+
+/// <summary>
+/// A parsed SVG or SVGZ document that can be rendered to pixels.
+/// </summary>
+/// <remarks>
+/// A document is immutable once loaded: it can be rendered any number of times, from any number
+/// of threads at once. Dispose it to release its native memory promptly.
+/// </remarks>
+public sealed class SvgDocument : IDisposable
+{
+    /// <summary>The largest width or height that can be rendered.</summary>
+    public const int MaxRenderDimension = 16_384;
+
+    /// <summary>The largest number of pixels (width × height) that can be rendered.</summary>
+    public const long MaxRenderPixels = 1L << 26;
+
+    private readonly SvgDocumentHandle _handle;
+
+    private SvgDocument(SvgDocumentHandle handle)
+    {
+        _handle = handle;
+        Native.Check(NativeMethods.DocumentSize(handle, out var width, out var height));
+        Width = width;
+        Height = height;
+    }
+
+    /// <summary>Gets the document width in pixels, as defined by its <c>width</c> attribute or <c>viewBox</c>.</summary>
+    public float Width { get; }
+
+    /// <summary>Gets the document height in pixels, as defined by its <c>height</c> attribute or <c>viewBox</c>.</summary>
+    public float Height { get; }
+
+    /// <summary>Loads a document from SVG or SVGZ (gzip-compressed SVG) data.</summary>
+    /// <param name="data">The file contents.</param>
+    /// <param name="options">Loading options, or <see langword="null"/> for <see cref="SvgOptions.Default"/>.</param>
+    /// <returns>The loaded document.</returns>
+    /// <exception cref="ResvgException">The data is not a valid SVG document.</exception>
+    public static unsafe SvgDocument Load(ReadOnlySpan<byte> data, SvgOptions? options = null)
+    {
+        Native.EnsureLoaded();
+        options ??= SvgOptions.Default;
+
+        var strings = new List<nint>(5);
+        try
+        {
+            nint Utf8(string? value)
+            {
+                if (value is null)
+                {
+                    return 0;
+                }
+
+                var ptr = Marshal.StringToCoTaskMemUTF8(value);
+                strings.Add(ptr);
+                return ptr;
+            }
+
+            var native = new RvnOptions
+            {
+                Dpi = options.Dpi,
+                FontSize = options.DefaultFontSize,
+                FontFamily = Utf8(options.DefaultFontFamily),
+                Languages = Utf8(options.Languages is { Count: > 0 } languages ? string.Join(",", languages) : null),
+                ShapeRendering = (uint)options.ShapeRendering,
+                TextRendering = (uint)options.TextRendering,
+                ImageRendering = (uint)options.ImageRendering,
+                DefaultWidth = options.DefaultWidth,
+                DefaultHeight = options.DefaultHeight,
+                StyleSheet = Utf8(options.StyleSheet),
+                ResourcesDir = Utf8(options.ResourcesDirectory),
+                AllowExternalFiles = options.AllowExternalFiles ? 1u : 0u,
+            };
+
+            fixed (byte* ptr = data)
+            {
+                SvgDocumentHandle handle;
+                var status = options.FontDatabase is { } fonts
+                    ? NativeMethods.DocumentParse(ptr, (nuint)data.Length, &native, fonts.Handle, out handle)
+                    : NativeMethods.DocumentParse(ptr, (nuint)data.Length, &native, 0, out handle);
+                if (status != ResvgStatus.Ok)
+                {
+                    handle.Dispose();
+                    throw Native.CreateException(status);
+                }
+
+                try
+                {
+                    return new SvgDocument(handle);
+                }
+                catch
+                {
+                    handle.Dispose();
+                    throw;
+                }
+            }
+        }
+        finally
+        {
+            foreach (var ptr in strings)
+            {
+                Marshal.ZeroFreeCoTaskMemUTF8(ptr);
+            }
+        }
+    }
+
+    /// <summary>Loads a document from a stream of SVG or SVGZ data. The stream is read to its end.</summary>
+    /// <param name="stream">The stream to read.</param>
+    /// <param name="options">Loading options, or <see langword="null"/> for <see cref="SvgOptions.Default"/>.</param>
+    /// <returns>The loaded document.</returns>
+    /// <exception cref="ResvgException">The data is not a valid SVG document.</exception>
+    public static SvgDocument Load(Stream stream, SvgOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+
+        if (stream is MemoryStream memory && memory.TryGetBuffer(out var buffer))
+        {
+            var start = (int)memory.Position;
+            memory.Position = memory.Length;
+            return Load(buffer.AsSpan(start), options);
+        }
+
+        using var copy = stream.CanSeek ? new MemoryStream(checked((int)Math.Max(0, stream.Length - stream.Position))) : new MemoryStream();
+        stream.CopyTo(copy);
+        return Load(copy.GetBuffer().AsSpan(0, (int)copy.Length), options);
+    }
+
+    /// <summary>Loads a document from an SVG or SVGZ file.</summary>
+    /// <param name="path">The file path.</param>
+    /// <param name="options">
+    /// Loading options, or <see langword="null"/> for <see cref="SvgOptions.Default"/>. When
+    /// <see cref="SvgOptions.AllowExternalFiles"/> is enabled and no <see cref="SvgOptions.ResourcesDirectory"/>
+    /// is set, relative image paths are resolved against the file's directory.
+    /// </param>
+    /// <returns>The loaded document.</returns>
+    /// <exception cref="ResvgException">The file is not a valid SVG document.</exception>
+    public static SvgDocument LoadFile(string path, SvgOptions? options = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        options ??= SvgOptions.Default;
+        if (options.AllowExternalFiles && options.ResourcesDirectory is null)
+        {
+            options = options with { ResourcesDirectory = Path.GetDirectoryName(Path.GetFullPath(path)) };
+        }
+
+        return Load(File.ReadAllBytes(path), options);
+    }
+
+    /// <summary>Loads a document from SVG markup.</summary>
+    /// <param name="svg">The SVG markup.</param>
+    /// <param name="options">Loading options, or <see langword="null"/> for <see cref="SvgOptions.Default"/>.</param>
+    /// <returns>The loaded document.</returns>
+    /// <exception cref="ResvgException">The markup is not a valid SVG document.</exception>
+    public static SvgDocument Parse(string svg, SvgOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(svg);
+        return Load(Encoding.UTF8.GetBytes(svg), options);
+    }
+
+    /// <summary>
+    /// Gets a transform that scales the document to fit a <paramref name="width"/> × <paramref name="height"/> area.
+    /// </summary>
+    /// <param name="width">The width of the area.</param>
+    /// <param name="height">The height of the area.</param>
+    /// <param name="preserveAspectRatio">
+    /// <see langword="true"/> to scale uniformly and center the document (the default);
+    /// <see langword="false"/> to stretch it to fill the area.
+    /// </param>
+    /// <returns>The transform to pass to a Render method.</returns>
+    public Matrix3x2 GetFitTransform(float width, float height, bool preserveAspectRatio = true)
+    {
+        var scaleX = width / Width;
+        var scaleY = height / Height;
+        if (!preserveAspectRatio)
+        {
+            return Matrix3x2.CreateScale(scaleX, scaleY);
+        }
+
+        var scale = Math.Min(scaleX, scaleY);
+        return Matrix3x2.CreateScale(scale)
+            * Matrix3x2.CreateTranslation((width - (Width * scale)) / 2, (height - (Height * scale)) / 2);
+    }
+
+    /// <summary>Renders the document into a caller-owned pixel buffer.</summary>
+    /// <param name="destination">
+    /// The buffer: <paramref name="height"/> rows of <paramref name="stride"/> bytes. Each row's first
+    /// <c>width * 4</c> bytes are overwritten, transparent where nothing is drawn; any padding is left untouched.
+    /// </param>
+    /// <param name="width">The image width in pixels.</param>
+    /// <param name="height">The image height in pixels.</param>
+    /// <param name="stride">The number of bytes from one row to the next; at least <c>width * 4</c>.</param>
+    /// <param name="format">The channel order to write.</param>
+    /// <param name="alphaMode">Whether to write premultiplied or straight alpha.</param>
+    /// <param name="transform">
+    /// Maps document coordinates to image pixels, or <see langword="null"/> to draw the document at its own
+    /// size at the top-left corner. See <see cref="GetFitTransform"/>.
+    /// </param>
+    /// <exception cref="ArgumentException">The dimensions are invalid or the buffer is too small.</exception>
+    public unsafe void Render(
+        Span<byte> destination,
+        int width,
+        int height,
+        int stride,
+        SvgPixelFormat format = SvgPixelFormat.Bgra8888,
+        SvgAlphaMode alphaMode = SvgAlphaMode.Premultiplied,
+        Matrix3x2? transform = null)
+    {
+        ObjectDisposedException.ThrowIf(_handle.IsClosed, this);
+        ValidateSize(width, height);
+        if (stride < width * 4)
+        {
+            throw new ArgumentOutOfRangeException(nameof(stride), stride, "The stride must be at least width * 4.");
+        }
+
+        var required = ((long)stride * (height - 1)) + (width * 4L);
+        if (destination.Length < required)
+        {
+            throw new ArgumentException($"The destination buffer holds {destination.Length} bytes, but {required} are required.", nameof(destination));
+        }
+
+        var matrix = transform ?? Matrix3x2.Identity;
+        var values = stackalloc float[6] { matrix.M11, matrix.M12, matrix.M21, matrix.M22, matrix.M31, matrix.M32 };
+
+        fixed (byte* buffer = destination)
+        {
+            Native.Check(NativeMethods.Render(
+                _handle,
+                values,
+                (uint)width,
+                (uint)height,
+                (uint)stride,
+                (uint)format,
+                (uint)alphaMode,
+                buffer,
+                (nuint)destination.Length));
+        }
+    }
+
+    /// <summary>Renders the document into a new bitmap.</summary>
+    /// <param name="width">The image width in pixels.</param>
+    /// <param name="height">The image height in pixels.</param>
+    /// <param name="format">The channel order.</param>
+    /// <param name="alphaMode">Whether to produce premultiplied or straight alpha.</param>
+    /// <param name="transform">
+    /// Maps document coordinates to image pixels, or <see langword="null"/> to draw the document at its own
+    /// size at the top-left corner. See <see cref="GetFitTransform"/>.
+    /// </param>
+    /// <returns>The rendered bitmap.</returns>
+    public SvgBitmap Render(
+        int width,
+        int height,
+        SvgPixelFormat format = SvgPixelFormat.Bgra8888,
+        SvgAlphaMode alphaMode = SvgAlphaMode.Premultiplied,
+        Matrix3x2? transform = null)
+    {
+        ValidateSize(width, height);
+        var pixels = GC.AllocateUninitializedArray<byte>(width * height * 4);
+        Render(pixels, width, height, width * 4, format, alphaMode, transform);
+        return new SvgBitmap(pixels, width, height, format, alphaMode);
+    }
+
+    /// <summary>
+    /// Renders the document scaled to fit within <paramref name="maxWidth"/> × <paramref name="maxHeight"/>,
+    /// keeping its aspect ratio. The bitmap has the scaled size, so it may be smaller than the maximum in one
+    /// dimension. Useful for thumbnails.
+    /// </summary>
+    /// <param name="maxWidth">The largest width in pixels.</param>
+    /// <param name="maxHeight">The largest height in pixels.</param>
+    /// <param name="format">The channel order.</param>
+    /// <param name="alphaMode">Whether to produce premultiplied or straight alpha.</param>
+    /// <returns>The rendered bitmap.</returns>
+    public SvgBitmap RenderToFit(
+        int maxWidth,
+        int maxHeight,
+        SvgPixelFormat format = SvgPixelFormat.Bgra8888,
+        SvgAlphaMode alphaMode = SvgAlphaMode.Premultiplied)
+    {
+        ValidateSize(maxWidth, maxHeight);
+        var scale = Math.Min(maxWidth / Width, maxHeight / Height);
+        var width = Math.Clamp((int)MathF.Round(Width * scale), 1, maxWidth);
+        var height = Math.Clamp((int)MathF.Round(Height * scale), 1, maxHeight);
+        return Render(width, height, format, alphaMode, GetFitTransform(width, height, preserveAspectRatio: false));
+    }
+
+    /// <summary>Releases the native document.</summary>
+    public void Dispose() => _handle.Dispose();
+
+    private static void ValidateSize(int width, int height)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(width, MaxRenderDimension);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(height, MaxRenderDimension);
+        if ((long)width * height > MaxRenderPixels)
+        {
+            throw new ArgumentOutOfRangeException(nameof(width), $"{width}x{height} exceeds the maximum of {MaxRenderPixels} pixels.");
+        }
+    }
+}

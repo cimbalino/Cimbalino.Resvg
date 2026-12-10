@@ -1,0 +1,33 @@
+<Project>
+  <PropertyGroup>
+    <RepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..'))</RepoRoot>
+    <ArtifactsPath>$(RepoRoot)artifacts</ArtifactsPath>
+
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+
+    <!-- All packages share one version and are always released together (CI overrides it from the tag). -->
+    <Version>0.1.0</Version>
+    <Authors>Pedro Lamas</Authors>
+    <Copyright>Copyright (c) Pedro Lamas</Copyright>
+    <RepositoryUrl>https://github.com/pedrolamas/Resvg.NET</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/pedrolamas/Resvg.NET</PackageProjectUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>svg;svgz;resvg;render;rasterize;image;thumbnail</PackageTags>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+
+    <!-- Version of resvg bundled in the native library; keep in sync with src/resvg_net/Cargo.toml. -->
+    <ResvgVersion>0.51.0</ResvgVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(RepoRoot)README.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.Build.NoTargets">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <PackageId>Resvg.NET.NativeAssets.Windows</PackageId>
+    <Description>Native Windows libraries (x64 and ARM64) for Resvg.NET, built from resvg $(ResvgVersion). Referenced automatically by the Resvg.NET package; reference it directly with ExcludeAssets="all" to leave these binaries out.</Description>
+    <NativeAssetsRuntimeIdentifiers>win-x64;win-arm64</NativeAssetsRuntimeIdentifiers>
+  </PropertyGroup>
+
+  <Import Project="..\NativeAssets.targets" />
+
+</Project>

@@ -1,0 +1,4 @@
+# Hardening for the shipped Windows binaries: Control Flow Guard (BinSkim BA2008)
+# and a statically linked C runtime so the DLL has no VC++ redistributable dependency.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "control-flow-guard", "-C", "target-feature=+crt-static"]

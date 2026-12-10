@@ -1,0 +1,68 @@
+name: Release
+
+# Push a tag such as v0.1.0 to build, test and publish that version.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish ${{ needs.ci.outputs.version }}
+    needs: ci
+    runs-on: ubuntu-latest
+    # Configure this environment in the repository settings (for example, require approval).
+    environment: release
+    permissions:
+      contents: write # create the GitHub release
+      id-token: write # NuGet trusted publishing (OIDC)
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: artifacts/package
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: symbols-*
+          path: artifacts/symbols
+          merge-multiple: true
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      # Exchanges the workflow's OIDC token for a short-lived nuget.org API key.
+      # Requires a trusted publishing policy on nuget.org for this repository and release.yml,
+      # and the NUGET_USER repository variable set to the nuget.org account that owns the package.
+      - uses: NuGet/login@v1
+        id: nuget
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      - name: Push to nuget.org
+        run: >
+          dotnet nuget push "artifacts/package/*.nupkg"
+          --api-key "${{ steps.nuget.outputs.NUGET_API_KEY }}"
+          --source https://api.nuget.org/v3/index.json
+          --skip-duplicate
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd artifacts/symbols && zip -r ../native-symbols.zip .)
+          prerelease=""
+          case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes \
+            $prerelease \
+            artifacts/package/* \
+            artifacts/native-symbols.zip

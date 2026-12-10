@@ -1,0 +1,18 @@
+[package]
+name = "resvg_net"
+version = "0.1.0"
+description = "C ABI over resvg used by the Resvg.NET managed bindings."
+publish = false
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "resvg_net"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# svgz is deliberately off: the wrapper decompresses gzip input itself with a size cap.
+resvg = { version = "=0.51.0", default-features = false, features = ["text", "system-fonts", "memmap-fonts", "raster-images"] }
+flate2 = "1.1"

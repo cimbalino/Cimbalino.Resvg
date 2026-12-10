@@ -1,0 +1,86 @@
+<Project>
+  <!--
+    Builds the native resvg_net library with cargo for the machine's own runtime identifier and
+    copies it next to the managed assembly, so local builds, tests and Visual Studio debugging
+    work without any packages. Nothing built here is packed: the shipped native libraries come
+    from CI and are packed into the Resvg.NET.NativeAssets.* packages (see ..\NativeAssets.targets).
+
+    cargo is skipped when SkipNativeBuild=true or NativeArtifactsDir is set (CI packing).
+
+    Properties:
+      CargoExe           cargo executable (default: cargo from PATH)
+      CargoProfile       cargo profile: release (default) or dev; release is used even for Debug
+                         builds because unoptimised resvg is very slow
+      CargoExtraArgs     extra arguments for cargo build
+  -->
+
+  <PropertyGroup>
+    <NativeLibraryName>resvg_net</NativeLibraryName>
+    <CargoExe Condition="'$(CargoExe)' == ''">cargo</CargoExe>
+    <CargoProfile Condition="'$(CargoProfile)' == ''">release</CargoProfile>
+    <_CargoProfileDir>$(CargoProfile)</_CargoProfileDir>
+    <_CargoProfileDir Condition="'$(CargoProfile)' == 'dev'">debug</_CargoProfileDir>
+    <CargoTargetDir>$(RepoRoot)target\</CargoTargetDir>
+
+    <NativeHostRid>$(NETCoreSdkRuntimeIdentifier)</NativeHostRid>
+    <_RustTarget Condition="'$(NativeHostRid)' == 'win-x64'">x86_64-pc-windows-msvc</_RustTarget>
+    <_RustTarget Condition="'$(NativeHostRid)' == 'win-arm64'">aarch64-pc-windows-msvc</_RustTarget>
+    <_RustTarget Condition="'$(NativeHostRid)' == 'linux-x64'">x86_64-unknown-linux-gnu</_RustTarget>
+    <_RustTarget Condition="'$(NativeHostRid)' == 'linux-arm64'">aarch64-unknown-linux-gnu</_RustTarget>
+    <_RustTarget Condition="'$(NativeHostRid)' == 'osx-x64'">x86_64-apple-darwin</_RustTarget>
+    <_RustTarget Condition="'$(NativeHostRid)' == 'osx-arm64'">aarch64-apple-darwin</_RustTarget>
+
+    <_NativeFileName Condition="$(NativeHostRid.StartsWith('win-'))">$(NativeLibraryName).dll</_NativeFileName>
+    <_NativeFileName Condition="$(NativeHostRid.StartsWith('linux-'))">lib$(NativeLibraryName).so</_NativeFileName>
+    <_NativeFileName Condition="$(NativeHostRid.StartsWith('osx-'))">lib$(NativeLibraryName).dylib</_NativeFileName>
+
+    <_NativeOutputDir>$(CargoTargetDir)$(_RustTarget)\$(_CargoProfileDir)\</_NativeOutputDir>
+    <_NativeLibraryPath>$(_NativeOutputDir)$(_NativeFileName)</_NativeLibraryPath>
+    <_NativePdbPath>$(_NativeOutputDir)$(NativeLibraryName).pdb</_NativePdbPath>
+
+    <_BuildNative>true</_BuildNative>
+    <_BuildNative Condition="'$(SkipNativeBuild)' == 'true' or '$(NativeArtifactsDir)' != '' or '$(DesignTimeBuild)' == 'true'">false</_BuildNative>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <_CargoInput Include="$(RepoRoot)src\resvg_net\**\*.rs;$(RepoRoot)src\resvg_net\Cargo.toml;$(RepoRoot)Cargo.toml;$(RepoRoot)Cargo.lock;$(RepoRoot)rust-toolchain.toml;$(RepoRoot).cargo\config.toml" />
+    <!-- Show the Rust sources in Visual Studio's Solution Explorer. -->
+    <None Include="$(RepoRoot)src\resvg_net\**\*.rs;$(RepoRoot)src\resvg_net\Cargo.toml" LinkBase="resvg_net" Pack="false" />
+  </ItemGroup>
+
+  <Target Name="CheckCargo" Condition="'$(_BuildNative)' == 'true'">
+    <Error Condition="'$(_RustTarget)' == ''"
+           Text="Resvg.NET: building the native library on '$(NativeHostRid)' is not supported. Supported: win-x64, win-arm64, linux-x64, linux-arm64, osx-x64, osx-arm64. Build with -p:SkipNativeBuild=true to skip it." />
+    <Exec Command="&quot;$(CargoExe)&quot; --version" IgnoreExitCode="true" StandardOutputImportance="low" StandardErrorImportance="low" EchoOff="true">
+      <Output TaskParameter="ExitCode" PropertyName="_CargoExitCode" />
+    </Exec>
+    <Error Condition="'$(_CargoExitCode)' != '0'"
+           Text="Resvg.NET: the Rust toolchain (cargo) was not found, and it is needed to build the native library. Install it with 'winget install --id Rustlang.Rustup -e' on Windows, or from https://rustup.rs, then restart Visual Studio or your terminal. Windows builds also need the MSVC C++ build tools (Visual Studio 'Desktop development with C++' workload). The Rust version and targets pinned in rust-toolchain.toml are installed automatically on the first build. To use a cargo that is not on PATH, set the CargoExe property." />
+  </Target>
+
+  <Target Name="BuildNativeLibrary"
+          DependsOnTargets="CheckCargo"
+          Condition="'$(_BuildNative)' == 'true'"
+          BeforeTargets="AssignTargetPaths"
+          Inputs="@(_CargoInput)"
+          Outputs="$(_NativeLibraryPath)">
+    <Exec Command="&quot;$(CargoExe)&quot; build --profile $(CargoProfile) --target $(_RustTarget) --target-dir &quot;$(CargoTargetDir.TrimEnd('\'))&quot; $(CargoExtraArgs)"
+          WorkingDirectory="$(RepoRoot)"
+          CustomErrorRegularExpression="^error(\[E\d+\])?:"
+          CustomWarningRegularExpression="^warning:" />
+    <!-- cargo may leave the timestamp unchanged when nothing was rebuilt. -->
+    <Touch Files="$(_NativeLibraryPath)" />
+  </Target>
+
+  <!-- Copy the host library next to the assembly (and, transitively, into referencing projects). -->
+  <Target Name="IncludeHostNativeLibrary"
+          AfterTargets="BuildNativeLibrary"
+          BeforeTargets="AssignTargetPaths"
+          Condition="'$(_BuildNative)' == 'true'">
+    <ItemGroup>
+      <None Include="$(_NativeLibraryPath)" Link="$(_NativeFileName)" CopyToOutputDirectory="PreserveNewest" Pack="false" Visible="false" />
+      <None Include="$(_NativePdbPath)" Link="$(NativeLibraryName).pdb" CopyToOutputDirectory="PreserveNewest" Pack="false" Visible="false" Condition="Exists('$(_NativePdbPath)')" />
+    </ItemGroup>
+  </Target>
+
+</Project>

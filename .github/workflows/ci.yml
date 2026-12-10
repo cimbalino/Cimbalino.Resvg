@@ -1,0 +1,178 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # Reused by release.yml to build the package that gets published.
+  workflow_call:
+    outputs:
+      version:
+        description: The version of the package that was built.
+        value: ${{ jobs.pack.outputs.version }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  rust-checks:
+    name: Rust checks
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-rust
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+
+  native:
+    name: Native ${{ matrix.rid }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64,     os: windows-latest,   target: x86_64-pc-windows-msvc,    lib: resvg_net.dll }
+          - { rid: win-arm64,   os: windows-11-arm,   target: aarch64-pc-windows-msvc,   lib: resvg_net.dll }
+          - { rid: linux-x64,   os: ubuntu-22.04,     target: x86_64-unknown-linux-gnu,  lib: libresvg_net.so }
+          - { rid: linux-arm64, os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, lib: libresvg_net.so }
+          - { rid: osx-arm64,   os: macos-latest,     target: aarch64-apple-darwin,      lib: libresvg_net.dylib }
+          - { rid: osx-x64,     os: macos-latest,     target: x86_64-apple-darwin,       lib: libresvg_net.dylib }
+    env:
+      # Oldest supported macOS; Linux binaries target the glibc of Ubuntu 22.04 (2.35).
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-rust
+
+      - name: Build
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Collect
+        shell: bash
+        run: |
+          out="target/${{ matrix.target }}/release"
+          mkdir -p "native/${{ matrix.rid }}" "symbols/${{ matrix.rid }}"
+          cp "$out/${{ matrix.lib }}" "native/${{ matrix.rid }}/"
+          if [ -f "$out/resvg_net.pdb" ]; then cp "$out/resvg_net.pdb" "symbols/${{ matrix.rid }}/"; fi
+          if [ -d "$out/${{ matrix.lib }}.dSYM" ]; then cp -R "$out/${{ matrix.lib }}.dSYM" "symbols/${{ matrix.rid }}/"; fi
+          ls -la "native/${{ matrix.rid }}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-${{ matrix.rid }}
+          path: native/
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: symbols-${{ matrix.rid }}
+          path: symbols/
+          if-no-files-found: ignore
+
+  pack:
+    name: Pack
+    needs: [rust-checks, native]
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: native-*
+          path: artifacts/native
+          merge-multiple: true
+
+      - uses: ./.github/actions/setup-rust
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about
+
+      - name: Generate third-party notices
+        run: cargo about generate --locked --fail about.hbs -o THIRD-PARTY-NOTICES.txt
+
+      - name: Determine version
+        id: version
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            base=$(dotnet msbuild src/Resvg.NET/Resvg.NET.csproj -getProperty:Version)
+            version="$base-ci.$GITHUB_RUN_NUMBER"
+          fi
+          echo "Version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # Packs Resvg.NET plus one Resvg.NET.NativeAssets.* package per OS. Each native package
+      # fails to pack unless both of its runtimes are present in artifacts/native.
+      - name: Pack
+        run: >
+          dotnet pack src/Resvg.NET.slnx
+          -c Release
+          -o artifacts/package
+          -p:Version=${{ steps.version.outputs.version }}
+          -p:NativeArtifactsDir="$GITHUB_WORKSPACE/artifacts/native"
+
+      - name: List packages
+        run: ls -la artifacts/package
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: artifacts/package/
+          if-no-files-found: error
+
+  test:
+    name: Test ${{ matrix.rid }}
+    needs: pack
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64,     os: windows-latest }
+          - { rid: win-arm64,   os: windows-11-arm }
+          - { rid: linux-x64,   os: ubuntu-22.04 }
+          - { rid: linux-arm64, os: ubuntu-22.04-arm }
+          - { rid: osx-arm64,   os: macos-latest }
+          # osx-x64 is built and packed, but GitHub no longer offers Intel macOS runners to test it on.
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: artifacts/package
+
+      # Tests reference only the packed Resvg.NET package (not the projects), so this checks that
+      # its NativeAssets dependencies resolve and the right native library loads on every platform.
+      - name: Test
+        shell: bash
+        run: >
+          dotnet test
+          --project src/Resvg.NET.Tests/Resvg.NET.Tests.csproj
+          -c Release
+          -p:UsePackedPackage=true
+          -p:ResvgPackageVersion=${{ needs.pack.outputs.version }}
+          -p:RestoreAdditionalProjectSources="$GITHUB_WORKSPACE/artifacts/package"

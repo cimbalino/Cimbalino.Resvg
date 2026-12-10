@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.Build.NoTargets">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <PackageId>Resvg.NET.NativeAssets.macOS</PackageId>
+    <Description>Native macOS (11+) libraries (x64 and Apple silicon) for Resvg.NET, built from resvg $(ResvgVersion). Referenced automatically by the Resvg.NET package; reference it directly with ExcludeAssets="all" to leave these binaries out.</Description>
+    <NativeAssetsRuntimeIdentifiers>osx-x64;osx-arm64</NativeAssetsRuntimeIdentifiers>
+  </PropertyGroup>
+
+  <Import Project="..\NativeAssets.targets" />
+
+</Project>

@@ -1,0 +1,46 @@
+<Project>
+  <!--
+    Shared by the Resvg.NET.NativeAssets.* projects. Each one is a content-only package holding
+    the native resvg_net library for one OS, under runtimes/<rid>/native/.
+
+    The libraries are built by CI on each platform and collected into one folder per runtime
+    identifier, which is passed when packing:
+      dotnet pack -p:NativeArtifactsDir=<dir>      (<dir>\win-x64\resvg_net.dll, <dir>\linux-x64\libresvg_net.so, ...)
+
+    Every runtime listed in NativeAssetsRuntimeIdentifiers must be present, unless
+    AllowMissingNativeRuntimes=true (handy for local experiments with a partial set).
+  -->
+
+  <PropertyGroup>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <!-- NU5128: the package has no lib/ folder, by design. -->
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <PackageTags>$(PackageTags);native</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(RepoRoot)THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" Visible="false"
+          Condition="Exists('$(RepoRoot)THIRD-PARTY-NOTICES.txt')" />
+  </ItemGroup>
+
+  <Target Name="IncludeNativeAssets" BeforeTargets="_GetPackageFiles">
+    <Error Condition="'$(NativeArtifactsDir)' == ''"
+           Text="$(PackageId) packs prebuilt native libraries, which are produced by CI. Set NativeArtifactsDir to a folder with one subfolder per runtime identifier (for example win-x64\resvg_net.dll). Local builds and tests do not need this package." />
+    <Error Condition="'$(ContinuousIntegrationBuild)' == 'true' and !Exists('$(RepoRoot)THIRD-PARTY-NOTICES.txt')"
+           Text="$(PackageId): THIRD-PARTY-NOTICES.txt is missing. Generate it with: cargo about generate --locked --fail about.hbs -o THIRD-PARTY-NOTICES.txt" />
+
+    <ItemGroup>
+      <_NativeAssetRid Include="$(NativeAssetsRuntimeIdentifiers)" />
+      <_NativeAsset Include="$(NativeArtifactsDir)\%(_NativeAssetRid.Identity)\*resvg_net.dll;$(NativeArtifactsDir)\%(_NativeAssetRid.Identity)\*resvg_net.so;$(NativeArtifactsDir)\%(_NativeAssetRid.Identity)\*resvg_net.dylib"
+                    Rid="%(_NativeAssetRid.Identity)" />
+      <None Include="@(_NativeAsset)" Pack="true" PackagePath="runtimes\%(_NativeAsset.Rid)\native\%(_NativeAsset.Filename)%(_NativeAsset.Extension)" Visible="false" />
+      <_MissingNativeAssetRid Include="@(_NativeAssetRid)" Condition="!Exists('$(NativeArtifactsDir)\%(Identity)')" />
+    </ItemGroup>
+
+    <Error Condition="'@(_NativeAsset)' == ''"
+           Text="$(PackageId): no native libraries for $(NativeAssetsRuntimeIdentifiers) found in '$(NativeArtifactsDir)'." />
+    <Error Condition="'$(AllowMissingNativeRuntimes)' != 'true' and '@(_MissingNativeAssetRid)' != ''"
+           Text="$(PackageId): native libraries missing for: @(_MissingNativeAssetRid, ', ')" />
+  </Target>
+</Project>
