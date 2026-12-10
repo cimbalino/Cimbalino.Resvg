@@ -20,6 +20,7 @@
     <PackageProjectUrl>https://github.com/cimbalino/Cimbalino.Resvg</PackageProjectUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
     <PackageTags>svg;svgz;resvg;render;rasterize;image;thumbnail</PackageTags>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
 
@@ -29,5 +30,6 @@
 
   <ItemGroup>
     <None Include="$(RepoRoot)README.md" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="$(RepoRoot)assets\icon.png" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
 </Project>
