@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Drawing;
 using System.Numerics;
 using System.Runtime.InteropServices.Marshalling;
 using System.Text;
@@ -282,11 +283,64 @@ public sealed class ResvgDocument : IDisposable
         ResvgPixelFormat format = ResvgPixelFormat.Bgra8888,
         ResvgAlphaMode alphaMode = ResvgAlphaMode.Premultiplied)
     {
+        var size = GetFitSize(maxWidth, maxHeight);
+        return Render(size.Width, size.Height, format, alphaMode, GetFitTransform(size.Width, size.Height, preserveAspectRatio: false));
+    }
+
+    /// <summary>
+    /// Renders the document scaled to fit within <paramref name="maxWidth"/> × <paramref name="maxHeight"/>,
+    /// keeping its aspect ratio, into a caller-owned pixel buffer. The image has the size that
+    /// <see cref="GetFitSize"/> returns, drawn at the buffer's top-left corner.
+    /// </summary>
+    /// <param name="destination">
+    /// The buffer: as many rows of <paramref name="stride"/> bytes as the fitted height. A buffer of
+    /// <c>maxWidth * maxHeight * 4</c> bytes is always large enough when <paramref name="stride"/> is not given.
+    /// </param>
+    /// <param name="maxWidth">The largest width in pixels.</param>
+    /// <param name="maxHeight">The largest height in pixels.</param>
+    /// <param name="stride">
+    /// The number of bytes from one row to the next, or <see langword="null"/> for tightly packed rows
+    /// (the fitted width × 4).
+    /// </param>
+    /// <param name="format">The channel order to write.</param>
+    /// <param name="alphaMode">Whether to write premultiplied or straight alpha.</param>
+    /// <returns>The size of the rendered image.</returns>
+    /// <exception cref="ArgumentException">The dimensions are invalid or the buffer is too small.</exception>
+    public Size RenderToFit(
+        Span<byte> destination,
+        int maxWidth,
+        int maxHeight,
+        int? stride = null,
+        ResvgPixelFormat format = ResvgPixelFormat.Bgra8888,
+        ResvgAlphaMode alphaMode = ResvgAlphaMode.Premultiplied)
+    {
+        var size = GetFitSize(maxWidth, maxHeight);
+        Render(
+            destination,
+            size.Width,
+            size.Height,
+            stride ?? size.Width * 4,
+            format,
+            alphaMode,
+            GetFitTransform(size.Width, size.Height, preserveAspectRatio: false));
+        return size;
+    }
+
+    /// <summary>
+    /// Gets the size that the <c>RenderToFit</c> methods render at: the document scaled to fit within
+    /// <paramref name="maxWidth"/> × <paramref name="maxHeight"/>, keeping its aspect ratio. Use it to allocate
+    /// a buffer of the exact size, such as a DIB section, before rendering.
+    /// </summary>
+    /// <param name="maxWidth">The largest width in pixels.</param>
+    /// <param name="maxHeight">The largest height in pixels.</param>
+    /// <returns>The fitted size, at least 1 × 1 pixel.</returns>
+    public Size GetFitSize(int maxWidth, int maxHeight)
+    {
         ValidateSize(maxWidth, maxHeight);
         var scale = Math.Min(maxWidth / Width, maxHeight / Height);
-        var width = Math.Clamp((int)MathF.Round(Width * scale), 1, maxWidth);
-        var height = Math.Clamp((int)MathF.Round(Height * scale), 1, maxHeight);
-        return Render(width, height, format, alphaMode, GetFitTransform(width, height, preserveAspectRatio: false));
+        return new Size(
+            Math.Clamp((int)MathF.Round(Width * scale), 1, maxWidth),
+            Math.Clamp((int)MathF.Round(Height * scale), 1, maxHeight));
     }
 
     /// <summary>Releases the native document.</summary>

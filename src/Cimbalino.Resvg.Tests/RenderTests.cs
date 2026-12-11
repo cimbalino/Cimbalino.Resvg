@@ -111,6 +111,59 @@ public class RenderTests
     }
 
     [Theory]
+    [InlineData(100, 100, 50, 100)]
+    [InlineData(256, 64, 32, 64)]
+    [InlineData(1, 1, 1, 1)]
+    public void GetFitSize_matches_RenderToFit(int maxWidth, int maxHeight, int expectedWidth, int expectedHeight)
+    {
+        using var doc = ResvgDocument.Parse(TestSvgs.TallBlue);
+        var size = doc.GetFitSize(maxWidth, maxHeight);
+
+        Assert.Equal(new System.Drawing.Size(expectedWidth, expectedHeight), size);
+        var bitmap = doc.RenderToFit(maxWidth, maxHeight);
+        Assert.Equal((bitmap.Width, bitmap.Height), (size.Width, size.Height));
+    }
+
+    [Fact]
+    public void RenderToFit_into_buffer_matches_bitmap()
+    {
+        using var doc = ResvgDocument.Parse(TestSvgs.TallBlue);
+        var expected = doc.RenderToFit(64, 64);
+        var buffer = new byte[64 * 64 * 4];
+
+        var size = doc.RenderToFit(buffer, 64, 64);
+
+        Assert.Equal((expected.Width, expected.Height), (size.Width, size.Height));
+        Assert.Equal(expected.Pixels, buffer.AsSpan(0, expected.Pixels.Length).ToArray());
+    }
+
+    [Fact]
+    public void RenderToFit_into_buffer_uses_given_stride()
+    {
+        using var doc = ResvgDocument.Parse(TestSvgs.TallBlue);
+        var expected = doc.RenderToFit(64, 64);
+        const int stride = 64 * 4;
+        var buffer = new byte[stride * 64];
+        buffer.AsSpan().Fill(0xCD);
+
+        var size = doc.RenderToFit(buffer, 64, 64, stride);
+
+        var rowBytes = size.Width * 4;
+        for (var y = 0; y < size.Height; y++)
+        {
+            Assert.Equal(expected.Pixels.AsSpan(y * rowBytes, rowBytes).ToArray(), buffer.AsSpan(y * stride, rowBytes).ToArray());
+            Assert.All(buffer.AsSpan((y * stride) + rowBytes, stride - rowBytes).ToArray(), b => Assert.Equal(0xCD, b));
+        }
+    }
+
+    [Fact]
+    public void RenderToFit_into_buffer_rejects_small_buffers()
+    {
+        using var doc = ResvgDocument.Parse(TestSvgs.TallBlue);
+        Assert.Throws<ArgumentException>(() => doc.RenderToFit(new byte[(32 * 64 * 4) - 1], 64, 64));
+    }
+
+    [Theory]
     [InlineData(0, 1)]
     [InlineData(1, 0)]
     [InlineData(-1, 1)]

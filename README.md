@@ -70,6 +70,16 @@ document.Render(
     transform: document.GetFitTransform(200, 100));
 ```
 
+To fit a thumbnail into your own buffer, either get the fitted size first (to allocate a buffer of exactly that size, such as a DIB section) or render into a buffer of the maximum size and use the size it returns:
+
+```csharp
+System.Drawing.Size size = document.GetFitSize(256, 256);
+
+// Or: a pooled buffer of 256 * 256 * 4 bytes is always large enough.
+byte[] pixels = ArrayPool<byte>.Shared.Rent(256 * 256 * 4);
+System.Drawing.Size rendered = document.RenderToFit(pixels, 256, 256); // rows of rendered.Width * 4 bytes
+```
+
 `transform` is a `System.Numerics.Matrix3x2` that maps document coordinates to pixels, so scales, translations and rotations can be combined with the usual operators.
 
 ### Text and fonts
