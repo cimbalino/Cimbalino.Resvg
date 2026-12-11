@@ -95,6 +95,76 @@ public class LoadTests
     }
 
     [Fact]
+    public void Load_reads_large_non_seekable_stream()
+    {
+        // Larger than the initial read buffer, so it has to grow several times.
+        using var stream = new NonSeekableStream(new MemoryStream(LargeSvg(), writable: false));
+
+        using var doc = ResvgDocument.Load(stream);
+        Assert.Equal(4, doc.Width);
+    }
+
+    [Fact]
+    public void Load_reads_file_stream_from_current_position()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"resvg-net-{Guid.NewGuid():N}.svg");
+        File.WriteAllBytes(path, [.. "JUNK"u8, .. LargeSvg()]);
+        try
+        {
+            using var stream = File.OpenRead(path);
+            stream.Position = 4;
+
+            using var doc = ResvgDocument.Load(stream);
+            Assert.Equal(4, doc.Width);
+            Assert.Equal(stream.Length, stream.Position);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task LoadAsync_reads_memory_stream_from_current_position()
+    {
+        var stream = new MemoryStream();
+        stream.Write(Encoding.UTF8.GetBytes("JUNK" + TestSvgs.RedSquare));
+        stream.Position = 4;
+
+        using var doc = await ResvgDocument.LoadAsync(stream, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(4, doc.Width);
+        Assert.Equal(stream.Length, stream.Position);
+    }
+
+    [Fact]
+    public async Task LoadAsync_reads_large_non_seekable_stream()
+    {
+        using var stream = new NonSeekableStream(new MemoryStream(LargeSvg(), writable: false));
+
+        using var doc = await ResvgDocument.LoadAsync(stream, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(4, doc.Width);
+    }
+
+    [Fact]
+    public async Task LoadAsync_rejects_invalid_documents()
+    {
+        using var stream = new NonSeekableStream(new MemoryStream("not svg"u8.ToArray(), writable: false));
+
+        var ex = await Assert.ThrowsAsync<ResvgException>(() => ResvgDocument.LoadAsync(stream, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(ResvgStatus.ParseError, ex.Status);
+    }
+
+    [Fact]
+    public async Task LoadAsync_honours_cancellation()
+    {
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(TestSvgs.RedSquare));
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ResvgDocument.LoadAsync(stream, cancellationToken: cts.Token));
+    }
+
+    [Fact]
     public void LoadFile_reads_file()
     {
         var path = Path.Combine(Path.GetTempPath(), $"resvg-net-{Guid.NewGuid():N}.svg");
@@ -119,6 +189,9 @@ public class LoadTests
         Assert.Equal(96, at96.Width);
         Assert.Equal(192, at192.Width);
     }
+
+    /// <summary>A valid SVG of about 100 KB: <see cref="TestSvgs.RedSquare"/> after a long comment.</summary>
+    private static byte[] LargeSvg() => Encoding.UTF8.GetBytes($"<!--{new string('x', 100_000)}-->{TestSvgs.RedSquare}");
 
     private sealed class NonSeekableStream(Stream inner) : Stream
     {

@@ -104,16 +104,71 @@ public sealed class ResvgDocument : IDisposable
     {
         ArgumentNullException.ThrowIfNull(stream);
 
-        if (stream is MemoryStream memory && memory.TryGetBuffer(out var buffer))
+        if (TryGetMemoryStreamBuffer(stream, out var data))
         {
-            var start = (int)memory.Position;
-            memory.Position = memory.Length;
-            return Load(buffer.AsSpan(start), options);
+            return Load(data, options);
         }
 
-        using var copy = stream.CanSeek ? new MemoryStream(checked((int)Math.Max(0, stream.Length - stream.Position))) : new MemoryStream();
-        stream.CopyTo(copy);
-        return Load(copy.GetBuffer().AsSpan(0, (int)copy.Length), options);
+        var buffer = RentReadBuffer(stream);
+        var length = 0;
+        try
+        {
+            int read;
+            while ((read = stream.Read(buffer, length, buffer.Length - length)) > 0)
+            {
+                length += read;
+                if (length == buffer.Length)
+                {
+                    buffer = GrowReadBuffer(buffer);
+                }
+            }
+
+            return Load(buffer.AsSpan(0, length), options);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    /// <summary>Asynchronously loads a document from a stream of SVG or SVGZ data. The stream is read to its end.</summary>
+    /// <param name="stream">The stream to read.</param>
+    /// <param name="options">Loading options, or <see langword="null"/> for <see cref="ResvgOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel reading the stream.</param>
+    /// <returns>The loaded document.</returns>
+    /// <remarks>Only reading the stream is asynchronous; the document is parsed on the calling thread once it has been read.</remarks>
+    /// <exception cref="ResvgException">The data is not a valid SVG document.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
+    public static async Task<ResvgDocument> LoadAsync(Stream stream, ResvgOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (TryGetMemoryStreamBuffer(stream, out var data))
+        {
+            return Load(data, options);
+        }
+
+        var buffer = RentReadBuffer(stream);
+        var length = 0;
+        try
+        {
+            int read;
+            while ((read = await stream.ReadAsync(buffer.AsMemory(length), cancellationToken).ConfigureAwait(false)) > 0)
+            {
+                length += read;
+                if (length == buffer.Length)
+                {
+                    buffer = GrowReadBuffer(buffer);
+                }
+            }
+
+            return Load(buffer.AsSpan(0, length), options);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
 
     /// <summary>Loads a document from an SVG or SVGZ file.</summary>
@@ -334,17 +389,64 @@ public sealed class ResvgDocument : IDisposable
     /// <param name="maxWidth">The largest width in pixels.</param>
     /// <param name="maxHeight">The largest height in pixels.</param>
     /// <returns>The fitted size, at least 1 × 1 pixel.</returns>
+    /// <remarks>
+    /// The maximum is only a bound, so it may exceed <see cref="MaxRenderDimension"/>: only the fitted size has to be
+    /// within the render limits, which the <c>RenderToFit</c> methods check.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxWidth"/> or <paramref name="maxHeight"/> is not positive.</exception>
     public Size GetFitSize(int maxWidth, int maxHeight)
     {
-        ValidateSize(maxWidth, maxHeight);
-        var scale = Math.Min(maxWidth / Width, maxHeight / Height);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxWidth);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxHeight);
+
+        // In double precision: the maximum can be as large as int.MaxValue, which a float cannot hold exactly.
+        var scale = Math.Min(maxWidth / (double)Width, maxHeight / (double)Height);
         return new Size(
-            Math.Clamp((int)MathF.Round(Width * scale), 1, maxWidth),
-            Math.Clamp((int)MathF.Round(Height * scale), 1, maxHeight));
+            (int)Math.Clamp(Math.Round(Width * scale), 1, maxWidth),
+            (int)Math.Clamp(Math.Round(Height * scale), 1, maxHeight));
     }
 
     /// <summary>Releases the native document.</summary>
     public void Dispose() => _handle.Dispose();
+
+    /// <summary>Gets the unread part of a <see cref="MemoryStream"/>'s buffer without copying it, and moves the stream to its end.</summary>
+    private static bool TryGetMemoryStreamBuffer(Stream stream, out ArraySegment<byte> data)
+    {
+        if (stream is MemoryStream memory && memory.TryGetBuffer(out var buffer))
+        {
+            var start = (int)memory.Position;
+            memory.Position = memory.Length;
+            data = buffer[start..];
+            return true;
+        }
+
+        data = default;
+        return false;
+    }
+
+    /// <summary>
+    /// Rents a buffer for reading <paramref name="stream"/> to its end: one byte larger than the remaining length
+    /// when it is known, so the read that reports the end does not have to grow it.
+    /// </summary>
+    private static byte[] RentReadBuffer(Stream stream)
+    {
+        var remaining = stream.CanSeek ? Math.Max(0, stream.Length - stream.Position) : 0;
+        return ArrayPool<byte>.Shared.Rent((int)Math.Clamp(remaining + 1, 4096, Array.MaxLength));
+    }
+
+    /// <summary>Rents a buffer twice the size of a full <paramref name="buffer"/>, copies it over and returns the old one.</summary>
+    private static byte[] GrowReadBuffer(byte[] buffer)
+    {
+        if (buffer.Length >= Array.MaxLength)
+        {
+            throw new IOException("The stream is too large to load.");
+        }
+
+        var larger = ArrayPool<byte>.Shared.Rent((int)Math.Min((long)buffer.Length * 2, Array.MaxLength));
+        buffer.CopyTo(larger, 0);
+        ArrayPool<byte>.Shared.Return(buffer);
+        return larger;
+    }
 
     private static void ValidateSize(int width, int height)
     {

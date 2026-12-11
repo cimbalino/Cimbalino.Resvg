@@ -55,6 +55,8 @@ ResvgBitmap thumbnail = document.RenderToFit(256, 256);
 // bitmap.Pixels holds Height rows of Stride bytes: premultiplied BGRA by default.
 ```
 
+Documents can also be loaded from bytes (`Load`), SVG markup (`Parse`) or a stream (`Load`, or `LoadAsync` to read the stream asynchronously).
+
 ### Rendering into your own buffer
 
 Render straight into memory you own, such as a DIB section, a `WriteableBitmap` back buffer, or a pooled array. Choose the channel order and alpha representation you need:

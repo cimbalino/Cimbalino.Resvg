@@ -124,6 +124,46 @@ public class RenderTests
         Assert.Equal((bitmap.Width, bitmap.Height), (size.Width, size.Height));
     }
 
+    [Theory]
+    [InlineData(100_000, 64, 32, 64)]
+    [InlineData(32, int.MaxValue, 32, 64)]
+    [InlineData(int.MaxValue, int.MaxValue, 1_073_741_824, int.MaxValue)]
+    public void GetFitSize_accepts_maximums_beyond_the_render_limits(int maxWidth, int maxHeight, int expectedWidth, int expectedHeight)
+    {
+        using var doc = ResvgDocument.Parse(TestSvgs.TallBlue);
+        Assert.Equal(new System.Drawing.Size(expectedWidth, expectedHeight), doc.GetFitSize(maxWidth, maxHeight));
+    }
+
+    [Fact]
+    public void RenderToFit_accepts_maximums_beyond_the_render_limits()
+    {
+        using var doc = ResvgDocument.Parse(TestSvgs.TallBlue);
+
+        var bitmap = doc.RenderToFit(100_000, 64);
+        Assert.Equal((32, 64), (bitmap.Width, bitmap.Height));
+
+        var buffer = new byte[32 * 64 * 4];
+        Assert.Equal(new System.Drawing.Size(32, 64), doc.RenderToFit(buffer, int.MaxValue, 64));
+    }
+
+    [Fact]
+    public void RenderToFit_rejects_fitted_sizes_beyond_the_render_limits()
+    {
+        using var doc = ResvgDocument.Parse(TestSvgs.TallBlue);
+        Assert.Equal(new System.Drawing.Size(50_000, 100_000), doc.GetFitSize(100_000, 100_000));
+        Assert.Throws<ArgumentOutOfRangeException>(() => doc.RenderToFit(100_000, 100_000));
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    [InlineData(-1, 1)]
+    public void GetFitSize_rejects_non_positive_maximums(int maxWidth, int maxHeight)
+    {
+        using var doc = ResvgDocument.Parse(TestSvgs.TallBlue);
+        Assert.Throws<ArgumentOutOfRangeException>(() => doc.GetFitSize(maxWidth, maxHeight));
+    }
+
     [Fact]
     public void RenderToFit_into_buffer_matches_bitmap()
     {
